@@ -1,0 +1,3480 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Gimnasio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Agrega esto en el head -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<!-- Agrega esto con las otras librerías en el head -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gym: {
+                            primary: '#1f2937',
+                            secondary: '#3b82f6',
+                            accent: '#10b981',
+                            danger: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .slide-in {
+            animation: slideIn 0.4s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(0); }
+        }
+
+        /* Agrega esto en la sección de estilos */
+#memberPhotoPreview {
+    transition: all 0.3s ease;
+}
+#memberPhotoPreview:hover {
+    opacity: 0.8;
+}
+
+/* Agrega esto en la sección de estilos */
+#credentialPreview {
+    background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
+}
+
+#credentialQrCode canvas {
+    border: 1px solid #e5e7eb;
+    padding: 4px;
+    background: white;
+}
+
+/* Agrega esto en la sección de estilos */
+.member-checkbox:checked {
+    background-color: #3b82f6;
+    border-color: #3b82f6;
+}
+
+#bulkDeleteBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Agrega esto en la sección de estilos */
+.payment-checkbox:checked {
+    background-color: #3b82f6;
+    border-color: #3b82f6;
+}
+
+#bulkDeletePaymentsBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Agrega esto en la sección de estilos */
+#salesSummary {
+    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    border-left: 4px solid #3b82f6;
+}
+
+#exportVisibleSalesPDFBtn, #exportAllSalesPDFBtn {
+    transition: all 0.2s ease;
+}
+
+#exportVisibleSalesPDFBtn:hover, #exportAllSalesPDFBtn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* Agrega esto en la sección de estilos */
+#settings .bg-white {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#settings .bg-white:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+#resetSystemBtn {
+    transition: all 0.3s ease;
+}
+
+#resetSystemBtn:hover {
+    transform: scale(1.05);
+}
+
+#confirmResetCheckbox:checked {
+    background-color: #ef4444;
+    border-color: #ef4444;
+}
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Header -->
+    <header class="bg-gym-primary text-white shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold flex items-center">
+                    <span class="mr-2">💪</span>
+                    SOFTSALE - SISTEMA DE GIMNASIO
+                </h1>
+                <div class="flex items-center space-x-4">
+                    <div class="text-sm">
+                        <span class="opacity-75">Moneda:</span>
+                        <select id="currencySelect" class="ml-2 bg-gym-secondary text-white px-2 py-1 rounded">
+                            <option value="MXN">MXN ($)</option>
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="bg-white shadow-md border-b">
+        <div class="container mx-auto px-4">
+            <div class="flex space-x-8">
+                <button class="nav-btn active py-4 px-2 border-b-2 border-gym-secondary text-gym-secondary font-medium" data-section="dashboard">
+                    Panel Principal
+                </button>
+                <button class="nav-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gym-secondary" data-section="members">
+                    Socios
+                </button>
+                <button class="nav-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gym-secondary" data-section="payments">
+                    Pagos
+                </button>
+                <button class="nav-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gym-secondary" data-section="history">
+                    Historial
+                </button>
+               <!-- En la navegación, agrega este botón -->
+<button class="nav-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gym-secondary" data-section="pos">
+    Punto de Venta
+</button>
+ <button class="nav-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gym-secondary" data-section="settings">
+                Configuración
+            </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Dashboard Section -->
+        <section id="dashboard" class="section fade-in">
+            <h2 class="text-3xl font-bold text-gym-primary mb-8">Panel Principal</h2>
+            
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-gym-accent">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-gym-accent bg-opacity-10">
+                            <span class="text-2xl">👥</span>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-sm font-medium text-gray-500">Total Socios</h3>
+                            <p class="text-2xl font-bold text-gray-900" id="totalMembers">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-green-100">
+                            <span class="text-2xl">✅</span>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-sm font-medium text-gray-500">Socios Activos</h3>
+                            <p class="text-2xl font-bold text-green-600" id="activeMembers">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-red-500">
+                    <div class="flex items-center">
+                        <div class="p-3 rounded-full bg-red-100">
+                            <span class="text-2xl">❌</span>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-sm font-medium text-gray-500">Socios Inactivos</h3>
+                            <p class="text-2xl font-bold text-red-600" id="inactiveMembers">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-xl font-semibold text-gym-primary mb-4">Actividad Reciente</h3>
+                <div id="recentActivity" class="space-y-3">
+                    <p class="text-gray-500 text-center py-8">No hay actividad reciente</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Members Section -->
+        <section id="members" class="section hidden">
+           <!-- En la sección de miembros, dentro del div que contiene el título y el botón "Nuevo Socio" -->
+<div class="flex justify-between items-center mb-8">
+    <h2 class="text-3xl font-bold text-gym-primary">Gestión de Socios</h2>
+    <div class="flex space-x-2">
+        <button id="exportExcelBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition duration-200">
+            Exportar Excel
+        </button>
+        <button id="exportPDFBtn" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition duration-200">
+            Exportar PDF
+        </button>
+        <button id="importExcelBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition duration-200">
+            Importar Excel
+        </button>
+   
+        <!-- ... otros botones existentes ... -->
+        <button id="bulkDeleteBtn" class="bg-red-700 text-white px-4 py-2 rounded-lg hover:bg-red-800 transition duration-200">
+            Eliminar Masivamente
+        </button>
+        <button id="addMemberBtn" class="bg-gym-secondary text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition duration-200">
+            + Nuevo Socio
+        </button>
+    </div>
+</div>
+
+<!-- Agrega este input oculto para la importación de Excel -->
+<input type="file" id="excelImportInput" accept=".xlsx, .xls" class="hidden">
+
+            <!-- Search and Filters -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Buscar</label>
+                        <input type="text" id="searchMembers" placeholder="Nombre, correo o teléfono" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                        <select id="statusFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Todos</option>
+                            <option value="active">Activos</option>
+                            <option value="inactive">Inactivos</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Ciudad</label>
+                        <select id="cityFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="clearFilters" class="w-full bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition duration-200">
+                            Limpiar Filtros
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+             <!-- Members List -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <!-- NUEVA COLUMNA DE SELECCIÓN -->
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <input type="checkbox" id="selectAllMembers" class="rounded text-gym-secondary">
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Socio</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contacto</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Membresía</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="membersTable" class="bg-white divide-y divide-gray-200">
+                <!-- Members will be loaded here -->
+            </tbody>
+        </table>
+    </div>
+</section>
+
+        <!-- Payments Section -->
+        <section id="payments" class="section hidden">
+           <!-- En la sección de pagos, modifica el div que contiene el título y el botón -->
+<div class="flex justify-between items-center mb-8">
+    <h2 class="text-3xl font-bold text-gym-primary">Gestión de Pagos</h2>
+    <div class="flex space-x-2">
+        <button id="exportPaymentsPDFBtn" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition duration-200">
+            Exportar PDF
+        </button>
+           <!-- Nuevo botón para eliminación masiva -->
+        <button id="bulkDeletePaymentsBtn" class="bg-red-700 text-white px-4 py-2 rounded-lg hover:bg-red-800 transition duration-200 opacity-50 cursor-not-allowed" disabled>
+            Eliminar Pagos
+        </button>
+        <button id="addPaymentBtn" class="bg-gym-secondary text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition duration-200">
+            + Registrar Pago
+        </button>
+    </div>
+</div>
+
+            <!-- Payment Plans -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold text-gym-primary mb-2">Plan Diario</h3>
+                    <div class="flex items-center justify-between">
+                        <span class="text-2xl font-bold text-gym-accent" id="dailyPrice">$50</span>
+                        <button class="text-gym-secondary hover:text-blue-600" onclick="editPrice('daily')">✏️</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold text-gym-primary mb-2">Plan Semanal</h3>
+                    <div class="flex items-center justify-between">
+                        <span class="text-2xl font-bold text-gym-accent" id="weeklyPrice">$300</span>
+                        <button class="text-gym-secondary hover:text-blue-600" onclick="editPrice('weekly')">✏️</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold text-gym-primary mb-2">Plan Quincenal</h3>
+                    <div class="flex items-center justify-between">
+                        <span class="text-2xl font-bold text-gym-accent" id="biweeklyPrice">$550</span>
+                        <button class="text-gym-secondary hover:text-blue-600" onclick="editPrice('biweekly')">✏️</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold text-gym-primary mb-2">Plan Mensual</h3>
+                    <div class="flex items-center justify-between">
+                        <span class="text-2xl font-bold text-gym-accent" id="monthlyPrice">$1000</span>
+                        <button class="text-gym-secondary hover:text-blue-600" onclick="editPrice('monthly')">✏️</button>
+                    </div>
+                </div>
+            </div>
+<!-- Agrega esto debajo de los planes de precios en la sección de pagos -->
+<div class="bg-white rounded-lg shadow-md p-6 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Fecha Desde</label>
+            <input type="date" id="paymentDateFromFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Fecha Hasta</label>
+            <input type="date" id="paymentDateToFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+        </div>
+        <div class="flex items-end">
+            <button id="clearPaymentFilters" class="w-full bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition duration-200">
+                Limpiar Filtros
+            </button>
+        </div>
+    </div>
+</div>
+            <!-- Recent Payments -->
+           <!-- Modifica la tabla de pagos para incluir checkboxes y columna de acciones -->
+<div class="bg-white rounded-lg shadow-md overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+        <h3 class="text-lg font-semibold text-gym-primary">Pagos Recientes</h3>
+        <span id="selectedPaymentsCount" class="text-sm text-gray-500 hidden"></span>
+    </div>
+    <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+            <tr>
+                <!-- Nueva columna para checkbox -->
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <input type="checkbox" id="selectAllPayments" class="rounded text-gym-secondary">
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Socio</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Plan</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                <!-- Nueva columna para acciones -->
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="paymentsTable" class="bg-white divide-y divide-gray-200">
+            <!-- Payments will be loaded here -->
+        </tbody>
+    </table>
+</div>
+        </section>
+
+        <!-- History Section -->
+        <section id="history" class="section hidden">
+            <h2 class="text-3xl font-bold text-gym-primary mb-8">Historial de Actividad</h2>
+            
+            <!-- Activity Filters -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Tipo de Actividad</label>
+                        <select id="activityTypeFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Todas</option>
+                            <option value="member_added">Socio Agregado</option>
+                            <option value="member_updated">Socio Actualizado</option>
+                            <option value="member_deleted">Socio Eliminado</option>
+                            <option value="payment_added">Pago Registrado</option>
+                            <option value="price_updated">Precio Actualizado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Fecha Desde</label>
+                        <input type="date" id="dateFromFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Fecha Hasta</label>
+                        <input type="date" id="dateToFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity List -->
+            <div class="bg-white rounded-lg shadow-md">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gym-primary">Actividades</h3>
+                </div>
+                <div id="activityList" class="divide-y divide-gray-200">
+                    <!-- Activities will be loaded here -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Member Modal -->
+    <div id="memberModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-screen overflow-y-auto">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-semibold text-gym-primary" id="memberModalTitle">Nuevo Socio</h3>
+            </div>
+            <form id="memberForm" class="px-6 py-4">
+                <!-- En el formulario del modal de miembros, agrega esto en la primera columna -->
+<div class="md:col-span-2 flex flex-col items-center">
+    <div class="relative mb-4">
+        <img id="memberPhotoPreview" src="https://via.placeholder.com/150" alt="Foto del socio" class="w-32 h-32 rounded-full object-cover border-2 border-gray-300">
+        <input type="file" id="memberPhoto" accept="image/*" class="hidden" capture="user">
+        <button type="button" onclick="document.getElementById('memberPhoto').click()" class="absolute bottom-0 right-0 bg-gym-secondary text-white rounded-full p-2 hover:bg-blue-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+            </svg>
+        </button>
+    </div>
+    <label class="block text-sm font-medium text-gray-700 mb-2">Foto del Socio</label>
+</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nombre Completo *</label>
+                        <input type="text" id="memberName" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico *</label>
+                        <input type="email" id="memberEmail" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Celular *</label>
+                        <input type="tel" id="memberPhone" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Edad *</label>
+                        <input type="number" id="memberAge" required min="1" max="120" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Ciudad *</label>
+                        <input type="text" id="memberCity" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Dirección *</label>
+                        <textarea id="memberAddress" required rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Plan de Membresía *</label>
+                        <select id="membershipPlan" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Seleccionar plan</option>
+                            <option value="daily">Diario</option>
+                            <option value="weekly">Semanal</option>
+                            <option value="biweekly">Quincenal</option>
+                            <option value="monthly">Mensual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Inicio de Membresía *</label>
+                        <input type="date" id="membershipStart" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+
+<div>
+    <label class="block text-sm font-medium text-gray-700 mb-2">Estado *</label>
+    <select id="memberStatus" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+        <option value="active">Activo</option>
+        <option value="inactive">Inactivo</option>
+    </select>
+</div>
+
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" id="cancelMemberBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-gym-secondary text-white rounded-md hover:bg-blue-600">
+                        Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-semibold text-gym-primary">Registrar Pago</h3>
+            </div>
+            <form id="paymentForm" class="px-6 py-4">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Socio *</label>
+                        <select id="paymentMember" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Seleccionar socio</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Plan *</label>
+                        <select id="paymentPlan" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Seleccionar plan</option>
+                            <option value="daily">Diario</option>
+                            <option value="weekly">Semanal</option>
+                            <option value="biweekly">Quincenal</option>
+                            <option value="monthly">Mensual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Monto *</label>
+                        <input type="number" id="paymentAmount" required min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de Pago *</label>
+                        <input type="date" id="paymentDate" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" id="cancelPaymentBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-gym-secondary text-white rounded-md hover:bg-blue-600">
+                        Registrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+ <!-- Sección POS -->
+<section id="pos" class="section hidden">
+   <!-- En la sección POS, modifica el div que contiene los botones -->
+<div class="flex justify-between items-center mb-8">
+    <h2 class="text-3xl font-bold text-gym-primary">Punto de Venta</h2>
+    <div class="flex space-x-2">
+        <button id="addProductBtn" class="bg-gym-accent text-white px-4 py-2 rounded-lg hover:bg-green-600 transition duration-200">
+            + Producto
+        </button>
+        <!-- Nuevo botón para exportar PDF -->
+        <button id="exportSalesPDFBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition duration-200">
+            Exportar PDF
+        </button>
+        <button id="viewSalesBtn" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition duration-200">
+            Historial Ventas
+        </button>
+    </div>
+</div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Panel de Productos -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="md:col-span-2">
+                        <input type="text" id="productSearch" placeholder="Buscar productos..." class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <select id="productCategoryFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                            <option value="">Todas las categorías</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="productsGrid">
+                    <!-- Productos se cargarán aquí -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel de Venta -->
+        <div>
+            <div class="bg-white rounded-lg shadow-md p-6 sticky top-4">
+                <h3 class="text-xl font-semibold text-gym-primary mb-4">Venta Actual</h3>
+                
+                <div class="space-y-3 mb-4" id="cartItems">
+                    <!-- Items del carrito -->
+                    <p class="text-gray-500 text-center py-4">No hay productos agregados</p>
+                </div>
+                
+                <div class="border-t border-gray-200 pt-4 mb-4">
+                    <div class="flex justify-between mb-2">
+                        <span class="font-medium">Subtotal:</span>
+                        <span id="cartSubtotal">$0.00</span>
+                    </div>
+                   
+                    <div class="flex justify-between text-lg font-bold">
+                        <span>Total:</span>
+                        <span id="cartTotal">$0.00</span>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                    <button id="clearCartBtn" class="bg-gray-500 text-white py-2 rounded hover:bg-gray-600 transition duration-200">
+                        Limpiar
+                    </button>
+                    <button id="checkoutBtn" class="bg-gym-secondary text-white py-2 rounded hover:bg-blue-600 transition duration-200">
+                        Cobrar ($)
+                    </button>
+                </div>
+                
+                <div class="border-t border-gray-200 pt-4">
+                    <h4 class="font-medium mb-2">Método de Pago</h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button class="payment-method bg-green-100 text-green-800 py-2 rounded" data-method="efectivo">
+                            Efectivo
+                        </button>
+                        <button class="payment-method bg-blue-100 text-blue-800 py-2 rounded" data-method="tarjeta">
+                            Tarjeta
+                        </button>
+                        <button class="payment-method bg-purple-100 text-purple-800 py-2 rounded" data-method="transferencia">
+                            Transferencia
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modal de Producto -->
+<div id="productModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary" id="productModalTitle">Nuevo Producto</h3>
+        </div>
+        <form id="productForm" class="px-6 py-4">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nombre *</label>
+                    <input type="text" id="productName" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Categoría *</label>
+                    <input type="text" id="productCategory" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Precio *</label>
+                        <input type="number" id="productPrice" required min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Stock *</label>
+                        <input type="number" id="productStock" required min="0" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Descripción</label>
+                    <textarea id="productDescription" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary"></textarea>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" id="cancelProductBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button type="submit" class="px-4 py-2 bg-gym-secondary text-white rounded-md hover:bg-blue-600">
+                    Guardar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Historial de Ventas -->
+<!-- Modal de Historial de Ventas - Agregar botones de exportación -->
+<div id="salesModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+            <h3 class="text-lg font-semibold text-gym-primary">Historial de Ventas</h3>
+            <div class="flex space-x-2">
+                <input type="date" id="salesDateFilter" class="px-3 py-1 border border-gray-300 rounded-md">
+                <!-- Botón para exportar el reporte visible -->
+                <button id="exportVisibleSalesPDFBtn" class="bg-blue-600 text-white px-3 py-1 rounded-md hover:bg-blue-700 text-sm">
+                    Exportar Visible
+                </button>
+                <!-- Botón para exportar todo el historial -->
+                <button id="exportAllSalesPDFBtn" class="bg-green-600 text-white px-3 py-1 rounded-md hover:bg-green-700 text-sm">
+                    Exportar Todo
+                </button>
+                <button id="closeSalesBtn" class="px-4 py-1 bg-gray-500 text-white rounded-md hover:bg-gray-600">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+        <div class="p-6">
+            <!-- Agregar resumen de ventas -->
+            <div id="salesSummary" class="bg-gray-50 p-4 rounded-lg mb-4 hidden">
+                <div class="grid grid-cols-3 gap-4 text-sm">
+                    <div>
+                        <span class="font-medium">Total Ventas:</span>
+                        <span id="summaryTotalSales" class="ml-2">0</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">Monto Total:</span>
+                        <span id="summaryTotalAmount" class="ml-2">$0.00</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">Productos Vendidos:</span>
+                        <span id="summaryTotalProducts" class="ml-2">0</span>
+                    </div>
+                </div>
+            </div>
+            
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Productos</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Método</th>
+                    </tr>
+                </thead>
+                <tbody id="salesTable" class="bg-white divide-y divide-gray-200">
+                    <!-- Ventas se cargarán aquí -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+<!-- Modal de Confirmación para Eliminación Masiva -->
+<div id="bulkDeleteModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Confirmar Eliminación Masiva</h3>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-gray-700 mb-4" id="bulkDeleteMessage">¿Estás seguro de que deseas eliminar los socios seleccionados?</p>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button id="cancelBulkDeleteBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button id="confirmBulkDeleteBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Modal de Edición de Pago -->
+<div id="editPaymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Editar Pago</h3>
+        </div>
+        <form id="editPaymentForm" class="px-6 py-4">
+            <input type="hidden" id="editPaymentId">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Socio *</label>
+                    <select id="editPaymentMember" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary" disabled>
+                        <option value="">Seleccionar socio</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Plan *</label>
+                    <select id="editPaymentPlan" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                        <option value="">Seleccionar plan</option>
+                        <option value="daily">Diario</option>
+                        <option value="weekly">Semanal</option>
+                        <option value="biweekly">Quincenal</option>
+                        <option value="monthly">Mensual</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Monto *</label>
+                    <input type="number" id="editPaymentAmount" required min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de Pago *</label>
+                    <input type="date" id="editPaymentDate" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-gym-secondary">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" id="cancelEditPaymentBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button type="submit" class="px-4 py-2 bg-gym-secondary text-white rounded-md hover:bg-blue-600">
+                    Actualizar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Confirmación para Eliminación de Pago -->
+<div id="deletePaymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Confirmar Eliminación</h3>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-gray-700 mb-4" id="deletePaymentMessage">¿Estás seguro de que deseas eliminar este pago?</p>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button id="cancelDeletePaymentBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button id="confirmDeletePaymentBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmación para Eliminación Masiva de Pagos -->
+<div id="bulkDeletePaymentsModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Confirmar Eliminación Masiva</h3>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-gray-700 mb-4" id="bulkDeletePaymentsMessage">¿Estás seguro de que deseas eliminar los pagos seleccionados?</p>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button id="cancelBulkDeletePaymentsBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button id="confirmBulkDeletePaymentsBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Section -->
+<section id="settings" class="section hidden">
+    <div class="flex justify-between items-center mb-8">
+        <h2 class="text-3xl font-bold text-gym-primary">Configuración del Sistema</h2>
+        <div class="flex space-x-2">
+            <button id="exportAllDataPDFBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition duration-200">
+                Exportar Todo en PDF
+            </button>
+            <button id="resetSystemBtn" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition duration-200">
+                Reiniciar Sistema
+            </button>
+        </div>
+    </div>
+
+    <!-- System Info -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <h3 class="text-xl font-semibold text-gym-primary mb-4">Información del Sistema</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <span class="font-medium">Versión del Sistema:</span>
+                <span class="ml-2" id="systemVersion">N.O.V.A v2.0</span>
+            </div>
+            <div>
+                <span class="font-medium">Última Actualización:</span>
+                <span class="ml-2" id="lastUpdate">15/03/2024</span>
+            </div>
+            <div>
+                <span class="font-medium">Total de Datos Almacenados:</span>
+                <span class="ml-2" id="totalDataSize">Calculando...</span>
+            </div>
+            <div>
+                <span class="font-medium">Moneda Actual:</span>
+                <span class="ml-2" id="currentCurrencyDisplay">MXN ($)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow-md p-4 border-l-4 border-blue-500">
+            <div class="flex items-center">
+                <div class="p-2 rounded-full bg-blue-100">
+                    <span class="text-xl">👥</span>
+                </div>
+                <div class="ml-3">
+                    <h3 class="text-sm font-medium text-gray-500">Total Socios</h3>
+                    <p class="text-xl font-bold text-gray-900" id="settingsTotalMembers">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-4 border-l-4 border-green-500">
+            <div class="flex items-center">
+                <div class="p-2 rounded-full bg-green-100">
+                    <span class="text-xl">✅</span>
+                </div>
+                <div class="ml-3">
+                    <h3 class="text-sm font-medium text-gray-500">Socios Activos</h3>
+                    <p class="text-xl font-bold text-green-600" id="settingsActiveMembers">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-4 border-l-4 border-red-500">
+            <div class="flex items-center">
+                <div class="p-2 rounded-full bg-red-100">
+                    <span class="text-xl">❌</span>
+                </div>
+                <div class="ml-3">
+                    <h3 class="text-sm font-medium text-gray-500">Socios Inactivos</h3>
+                    <p class="text-xl font-bold text-red-600" id="settingsInactiveMembers">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-4 border-l-4 border-purple-500">
+            <div class="flex items-center">
+                <div class="p-2 rounded-full bg-purple-100">
+                    <span class="text-xl">💰</span>
+                </div>
+                <div class="ml-3">
+                    <h3 class="text-sm font-medium text-gray-500">Total Pagos</h3>
+                    <p class="text-xl font-bold text-purple-600" id="settingsTotalPayments">0</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Current Prices -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <h3 class="text-xl font-semibold text-gym-primary mb-4">Precios Actuales de Membresías</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="border rounded-lg p-4">
+                <h4 class="font-medium text-gray-700">Plan Diario</h4>
+                <p class="text-2xl font-bold text-gym-accent" id="settingsDailyPrice">$50</p>
+            </div>
+            <div class="border rounded-lg p-4">
+                <h4 class="font-medium text-gray-700">Plan Semanal</h4>
+                <p class="text-2xl font-bold text-gym-accent" id="settingsWeeklyPrice">$300</p>
+            </div>
+            <div class="border rounded-lg p-4">
+                <h4 class="font-medium text-gray-700">Plan Quincenal</h4>
+                <p class="text-2xl font-bold text-gym-accent" id="settingsBiweeklyPrice">$550</p>
+            </div>
+            <div class="border rounded-lg p-4">
+                <h4 class="font-medium text-gray-700">Plan Mensual</h4>
+                <p class="text-2xl font-bold text-gym-accent" id="settingsMonthlyPrice">$1000</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- POS Statistics -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-semibold text-gym-primary mb-4">Estadísticas del POS</h3>
+            <div class="space-y-3">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Productos:</span>
+                    <span class="font-medium" id="settingsTotalProducts">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Ventas:</span>
+                    <span class="font-medium" id="settingsTotalSales">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Ingresos por Ventas:</span>
+                    <span class="font-medium" id="settingsSalesRevenue">$0.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Producto Más Vendido:</span>
+                    <span class="font-medium" id="settingsBestSellingProduct">N/A</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-semibold text-gym-primary mb-4">Métodos de Pago (POS)</h3>
+            <div class="space-y-3" id="settingsPaymentMethods">
+                <!-- Los métodos de pago se cargarán aquí -->
+            </div>
+        </div>
+    </div>
+</section>
+<!-- Modal de Confirmación para Exportar Todo -->
+<div id="exportAllDataModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Exportar Todos los Datos</h3>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-gray-700 mb-4">¿Estás seguro de que deseas exportar todos los datos del sistema? Se generará un reporte PDF completo con toda la información.</p>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button id="cancelExportAllBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button id="confirmExportAllBtn" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
+                    Exportar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmación para Reiniciar Sistema -->
+<div id="resetSystemModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gym-primary">Reiniciar Sistema</h3>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-red-600 font-medium mb-2">¡ADVERTENCIA CRÍTICA!</p>
+            <p class="text-gray-700 mb-4">¿Estás absolutamente seguro de que deseas reiniciar el sistema? Esta acción:</p>
+            <ul class="list-disc list-inside text-gray-700 mb-4 text-sm">
+                <li>Eliminará TODOS los socios</li>
+                <li>Eliminará TODOS los pagos</li>
+                <li>Eliminará TODOS los productos del POS</li>
+                <li>Eliminará TODAS las ventas</li>
+                <li>Restablecerá los precios a los valores predeterminados</li>
+                <li>Eliminará TODAS las actividades del historial</li>
+            </ul>
+            <p class="text-red-600 font-medium mb-4">Esta acción no se puede deshacer.</p>
+            <div class="flex items-center mb-4">
+                <input type="checkbox" id="confirmResetCheckbox" class="mr-2">
+                <label for="confirmResetCheckbox" class="text-sm text-gray-700">Comprendo que todos los datos se perderán permanentemente</label>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button id="cancelResetBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                    Cancelar
+                </button>
+                <button id="confirmResetBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    Reiniciar Sistema
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+    <script>
+    
+        // Global variables
+        // Agrega esta variable global al inicio del script
+        // Agrega estas variables globales
+        // Variables globales para la eliminación masiva
+        // Variables globales para la gestión de pagos
+        // Variables globales para el reporte de ventas
+let filteredSales = [];
+let selectedPayments = [];
+let editingPaymentId = null;
+let deletingPaymentId = null;
+let selectedMembers = [];
+        let products = JSON.parse(localStorage.getItem('gymProducts')) || [];
+let sales = JSON.parse(localStorage.getItem('gymSales')) || [];
+let cart = [];
+let currentPaymentMethod = 'efectivo';
+let editingProductId = null;
+        let memberPhotoBase64 = null;
+        let members = JSON.parse(localStorage.getItem('gymMembers') || '[]');
+        let payments = JSON.parse(localStorage.getItem('gymPayments') || '[]');
+        let activities = JSON.parse(localStorage.getItem('gymActivities') || '[]');
+        let prices = JSON.parse(localStorage.getItem('gymPrices') || '{"daily": 50, "weekly": 300, "biweekly": 550, "monthly": 1000}');
+        let currentCurrency = localStorage.getItem('gymCurrency') || 'MXN';
+        let editingMemberId = null;
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            setupEventListeners();
+            updateDashboard();
+            loadMembers();
+            loadPayments();
+            loadActivities();
+            updatePriceDisplay();
+            document.getElementById('currencySelect').value = currentCurrency;
+            document.getElementById('membershipStart').value = new Date().toISOString().split('T')[0];
+            document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+        }
+
+        function setupEventListeners() {
+            // Agrega esto en la función setupEventListeners()
+
+document.getElementById('paymentDateFromFilter').addEventListener('change', filterPayments);
+document.getElementById('paymentDateToFilter').addEventListener('change', filterPayments);
+document.getElementById('clearPaymentFilters').addEventListener('click', clearPaymentFilters);
+
+
+
+            // Navigation
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => showSection(e.target.dataset.section));
+            });
+
+            // Currency change
+            document.getElementById('currencySelect').addEventListener('change', (e) => {
+                currentCurrency = e.target.value;
+                localStorage.setItem('gymCurrency', currentCurrency);
+                updatePriceDisplay();
+                loadMembers();
+                loadPayments();
+            });
+              
+    // Configuración
+    document.getElementById('exportAllDataPDFBtn').addEventListener('click', openExportAllDataModal);
+    document.getElementById('resetSystemBtn').addEventListener('click', openResetSystemModal);
+    document.getElementById('confirmExportAllBtn').addEventListener('click', exportAllDataPDF);
+    document.getElementById('cancelExportAllBtn').addEventListener('click', closeExportAllDataModal);
+    document.getElementById('exportAllDataModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeExportAllDataModal();
+    });
+    
+    document.getElementById('confirmResetCheckbox').addEventListener('change', function() {
+        document.getElementById('confirmResetBtn').disabled = !this.checked;
+    });
+    document.getElementById('confirmResetBtn').addEventListener('click', resetSystem);
+    document.getElementById('cancelResetBtn').addEventListener('click', closeResetSystemModal);
+    document.getElementById('resetSystemModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeResetSystemModal();
+    });
+
+  // Gestión de pagos
+    document.getElementById('bulkDeletePaymentsBtn').addEventListener('click', openBulkDeletePaymentsModal);
+    document.getElementById('selectAllPayments').addEventListener('change', toggleSelectAllPayments);
+    document.getElementById('confirmBulkDeletePaymentsBtn').addEventListener('click', confirmBulkDeletePayments);
+    document.getElementById('cancelBulkDeletePaymentsBtn').addEventListener('click', closeBulkDeletePaymentsModal);
+    document.getElementById('bulkDeletePaymentsModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeBulkDeletePaymentsModal();
+    });
+    
+    // Edición de pago
+    document.getElementById('editPaymentForm').addEventListener('submit', updatePayment);
+    document.getElementById('cancelEditPaymentBtn').addEventListener('click', closeEditPaymentModal);
+    document.getElementById('editPaymentModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeEditPaymentModal();
+    });
+    
+    // Eliminación de pago
+    document.getElementById('confirmDeletePaymentBtn').addEventListener('click', confirmDeletePayment);
+    document.getElementById('cancelDeletePaymentBtn').addEventListener('click', closeDeletePaymentModal);
+    document.getElementById('deletePaymentModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeDeletePaymentModal();
+    });
+
+
+            // Member modal
+            document.getElementById('addMemberBtn').addEventListener('click', () => {
+                editingMemberId = null;
+                document.getElementById('memberModalTitle').textContent = 'Nuevo Socio';
+                document.getElementById('memberForm').reset();
+                document.getElementById('memberModal').classList.remove('hidden');
+                document.getElementById('memberModal').classList.add('flex');
+            });
+
+            document.getElementById('cancelMemberBtn').addEventListener('click', closeMemberModal);
+            document.getElementById('memberForm').addEventListener('submit', saveMember);
+
+            // Payment modal
+            document.getElementById('addPaymentBtn').addEventListener('click', () => {
+                loadMembersToPaymentSelect();
+                document.getElementById('paymentForm').reset();
+                document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+                document.getElementById('paymentModal').classList.remove('hidden');
+                document.getElementById('paymentModal').classList.add('flex');
+            });
+
+            document.getElementById('cancelPaymentBtn').addEventListener('click', closePaymentModal);
+            document.getElementById('paymentForm').addEventListener('submit', savePayment);
+
+            // Plan selection auto-fill price
+            document.getElementById('paymentPlan').addEventListener('change', (e) => {
+                const plan = e.target.value;
+                if (plan && prices[plan]) {
+                    document.getElementById('paymentAmount').value = prices[plan];
+                }
+            });
+  // Eliminación masiva
+    document.getElementById('bulkDeleteBtn').addEventListener('click', openBulkDeleteModal);
+    document.getElementById('selectAllMembers').addEventListener('change', toggleSelectAllMembers);
+    document.getElementById('confirmBulkDeleteBtn').addEventListener('click', confirmBulkDelete);
+    document.getElementById('cancelBulkDeleteBtn').addEventListener('click', closeBulkDeleteModal);
+    document.getElementById('bulkDeleteModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeBulkDeleteModal();
+          });
+
+
+            // Filters
+            document.getElementById('searchMembers').addEventListener('input', filterMembers);
+            document.getElementById('statusFilter').addEventListener('change', filterMembers);
+            document.getElementById('cityFilter').addEventListener('change', filterMembers);
+            document.getElementById('clearFilters').addEventListener('click', clearFilters);
+
+            // Activity filters
+            document.getElementById('activityTypeFilter').addEventListener('change', filterActivities);
+            document.getElementById('dateFromFilter').addEventListener('change', filterActivities);
+            document.getElementById('dateToFilter').addEventListener('change', filterActivities);
+
+            // Close modals on outside click
+            document.getElementById('memberModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeMemberModal();
+            });
+            document.getElementById('paymentModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closePaymentModal();
+            });
+        }
+
+        function showSection(sectionId) {
+    // Hide all sections
+    document.querySelectorAll('.section').forEach(section => {
+        section.classList.add('hidden');
+    });
+
+    // Show selected section
+    document.getElementById(sectionId).classList.remove('hidden');
+    document.getElementById(sectionId).classList.add('fade-in');
+
+    // Update navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('active', 'border-gym-secondary', 'text-gym-secondary');
+        btn.classList.add('border-transparent', 'text-gray-500');
+    });
+
+    const activeBtn = document.querySelector(`[data-section="${sectionId}"]`);
+    activeBtn.classList.add('active', 'border-gym-secondary', 'text-gym-secondary');
+    activeBtn.classList.remove('border-transparent', 'text-gray-500');
+
+    // Load section specific data
+    if (sectionId === 'members') {
+        loadMembers();
+        populateCityFilter();
+    } else if (sectionId === 'payments') {
+        loadPayments();
+        loadMembersToPaymentSelect();
+    } else if (sectionId === 'history') {
+        loadActivities();
+    } else if (sectionId === 'credentials') {
+        loadMembersForCredentials();
+    } else if (sectionId === 'pos') {
+        initializePOS();
+    
+     } else if (sectionId === 'settings') {
+        loadSettingsData(); // Nueva función para cargar datos de configuración
+    }
+}
+
+       function updateDashboard() {
+    const total = members.length;
+    
+    // Contar miembros activos e inactivos basados en el estado
+    const active = members.filter(m => {
+        const status = m.status || (isActiveMember(m) ? 'active' : 'inactive');
+        return status === 'active';
+    }).length;
+    
+    const inactive = total - active;
+
+    document.getElementById('totalMembers').textContent = total;
+    document.getElementById('activeMembers').textContent = active;
+    document.getElementById('inactiveMembers').textContent = inactive;
+
+    loadRecentActivities();
+}
+
+        function loadRecentActivities() {
+            const recentActivities = activities.slice(-5).reverse();
+            const container = document.getElementById('recentActivity');
+
+            if (recentActivities.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">No hay actividad reciente</p>';
+                return;
+            }
+
+            container.innerHTML = recentActivities.map(activity => `
+                <div class="flex items-center p-3 bg-gray-50 rounded-lg">
+                    <div class="flex-shrink-0">
+                        <span class="text-lg">${getActivityIcon(activity.type)}</span>
+                    </div>
+                    <div class="ml-3 flex-1">
+                        <p class="text-sm font-medium text-gray-900">${activity.description}</p>
+                        <p class="text-xs text-gray-500">${formatDateTime(activity.timestamp)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getActivityIcon(type) {
+            const icons = {
+                member_added: '👤',
+                member_updated: '✏️',
+                member_deleted: '🗑️',
+                payment_added: '💰',
+                price_updated: '💲'
+            };
+            return icons[type] || '📝';
+        }
+
+        function isActiveMember(member) {
+    // Si el estado está definido manualmente, usarlo
+    if (member.status) {
+        return member.status === 'active';
+    }
+    
+    // Si no hay estado manual, calcular basado en la fecha de membresía
+    const endDate = new Date(member.membershipEnd);
+    const today = new Date();
+    return endDate >= today;
+}
+        function calculateMembershipEnd(startDate, plan) {
+            const start = new Date(startDate);
+            const end = new Date(start);
+
+            switch (plan) {
+                case 'daily':
+                    end.setDate(start.getDate() + 1);
+                    break;
+                case 'weekly':
+                    end.setDate(start.getDate() + 7);
+                    break;
+                case 'biweekly':
+                    end.setDate(start.getDate() + 15);
+                    break;
+                case 'monthly':
+                    end.setMonth(start.getMonth() + 1);
+                    break;
+            }
+
+            return end.toISOString().split('T')[0];
+        }
+
+      
+// Modifica la función saveMember para incluir la foto
+function saveMember(e) {
+    e.preventDefault();
+
+    const memberData = {
+        id: editingMemberId || Date.now().toString(),
+        name: document.getElementById('memberName').value,
+        email: document.getElementById('memberEmail').value,
+        phone: document.getElementById('memberPhone').value,
+        age: parseInt(document.getElementById('memberAge').value),
+        city: document.getElementById('memberCity').value,
+        address: document.getElementById('memberAddress').value,
+        membershipPlan: document.getElementById('membershipPlan').value,
+        membershipStart: document.getElementById('membershipStart').value,
+        membershipEnd: calculateMembershipEnd(
+            document.getElementById('membershipStart').value,
+            document.getElementById('membershipPlan').value
+        ),
+        status: document.getElementById('memberStatus').value, // Nuevo campo
+        photo: memberPhotoBase64 || null, // Guarda la foto en base64
+        createdAt: editingMemberId ? members.find(m => m.id === editingMemberId).createdAt : new Date().toISOString()
+    };
+
+    if (editingMemberId) {
+        const index = members.findIndex(m => m.id === editingMemberId);
+        // Mantener la foto existente si no se subió una nueva
+        if (!memberPhotoBase64 && members[index].photo) {
+            memberData.photo = members[index].photo;
+        }
+        members[index] = memberData;
+        addActivity('member_updated', `Socio actualizado: ${memberData.name}`);
+    } else {
+        members.push(memberData);
+        addActivity('member_added', `Nuevo socio registrado: ${memberData.name}`);
+    }
+
+    localStorage.setItem('gymMembers', JSON.stringify(members));
+    closeMemberModal();
+    loadMembers();
+    updateDashboard();
+}
+        // Modifica la función editMember para cargar la foto existente
+function editMember(id) {
+    const member = members.find(m => m.id === id);
+    if (!member) return;
+
+    editingMemberId = id;
+    document.getElementById('memberModalTitle').textContent = 'Editar Socio';
+    document.getElementById('memberName').value = member.name;
+    document.getElementById('memberEmail').value = member.email;
+    document.getElementById('memberPhone').value = member.phone;
+    document.getElementById('memberAge').value = member.age;
+    document.getElementById('memberCity').value = member.city;
+    document.getElementById('memberAddress').value = member.address;
+    document.getElementById('membershipPlan').value = member.membershipPlan;
+    document.getElementById('membershipStart').value = member.membershipStart;
+    document.getElementById('memberStatus').value = member.status || 'active'; // Nueva línea
+    
+    // Cargar foto existente
+    if (member.photo) {
+        document.getElementById('memberPhotoPreview').src = member.photo;
+        memberPhotoBase64 = member.photo;
+    } else {
+        document.getElementById('memberPhotoPreview').src = "https://via.placeholder.com/150";
+        memberPhotoBase64 = null;
+    }
+
+    document.getElementById('memberModal').classList.remove('hidden');
+    document.getElementById('memberModal').classList.add('flex');
+}
+
+        function deleteMember(id) {
+            const member = members.find(m => m.id === id);
+            if (!member) return;
+
+            if (confirm(`¿Estás seguro de eliminar al socio ${member.name}?`)) {
+                members = members.filter(m => m.id !== id);
+                localStorage.setItem('gymMembers', JSON.stringify(members));
+                addActivity('member_deleted', `Socio eliminado: ${member.name}`);
+                loadMembers();
+                updateDashboard();
+            }
+        }
+
+       // Modifica la función closeMemberModal para resetear la foto
+function closeMemberModal() {
+    document.getElementById('memberModal').classList.add('hidden');
+    document.getElementById('memberModal').classList.remove('flex');
+    editingMemberId = null;
+    memberPhotoBase64 = null;
+    document.getElementById('memberPhotoPreview').src = "https://via.placeholder.com/150";
+    document.getElementById('memberPhoto').value = '';
+}
+
+// Modificar la función loadMembers para incluir checkboxes
+function loadMembers() {
+    const tbody = document.getElementById('membersTable');
+    
+    if (members.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="px-6 py-8 text-center text-gray-500">
+                    No hay socios registrados
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = members.map(member => {
+        const isActive = isActiveMember(member);
+        const statusBadge = isActive 
+            ? '<span class="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Activo</span>'
+            : '<span class="px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Inactivo</span>';
+
+        return `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <input type="checkbox" class="member-checkbox rounded text-gym-secondary" 
+                           data-id="${member.id}" 
+                           onchange="toggleMemberSelection('${member.id}', this)">
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 h-10 w-10">
+                            <img class="h-10 w-10 rounded-full object-cover" src="${member.photo || 'https://via.placeholder.com/150'}" alt="${member.name}">
+                        </div>
+                        <div class="ml-4">
+                            <div class="text-sm font-medium text-gray-900">${member.name}</div>
+                            <div class="text-sm text-gray-500">${member.age} años - ${member.city}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">${member.email}</div>
+                    <div class="text-sm text-gray-500">${member.phone}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">Plan ${getPlanName(member.membershipPlan)}</div>
+                    <div class="text-sm text-gray-500">${formatDate(member.membershipStart)} - ${formatDate(member.membershipEnd)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">${statusBadge}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <div class="flex flex-col space-y-1">
+                        <div>
+                            <button onclick="editMember('${member.id}')" class="text-gym-secondary hover:text-blue-600 mr-3">Editar</button>
+                            <button onclick="deleteMember('${member.id}')" class="text-red-600 hover:text-red-800">Eliminar</button>
+                        </div>
+                        <div class="flex space-x-1">
+                            <button onclick="toggleMemberStatus('${member.id}', 'active')" class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded ${isActive ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-200'}">Activar</button>
+                            <button onclick="toggleMemberStatus('${member.id}', 'inactive')" class="text-xs px-2 py-1 bg-red-100 text-red-800 rounded ${!isActive ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-200'}">Desactivar</button>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+ // Actualizar estado del botón de eliminación masiva
+    updateBulkDeleteButtonState();
+}
+
+
+        function getPlanName(plan) {
+            const names = {
+                daily: 'Diario',
+                weekly: 'Semanal',
+                biweekly: 'Quincenal',
+                monthly: 'Mensual'
+            };
+            return names[plan] || plan;
+        }
+
+        function formatDate(dateString) {
+            return new Date(dateString).toLocaleDateString('es-MX');
+        }
+
+        function formatDateTime(dateString) {
+            return new Date(dateString).toLocaleString('es-MX');
+        }
+
+        function filterMembers() {
+            const search = document.getElementById('searchMembers').value.toLowerCase();
+            const status = document.getElementById('statusFilter').value;
+            const city = document.getElementById('cityFilter').value;
+
+            let filtered = members;
+
+            if (search) {
+                filtered = filtered.filter(member => 
+                    member.name.toLowerCase().includes(search) ||
+                    member.email.toLowerCase().includes(search) ||
+                    member.phone.includes(search)
+                );
+            }
+
+           // En la función filterMembers, cambia esta parte:
+if (status) {
+    filtered = filtered.filter(member => {
+        const memberStatus = member.status || (isActiveMember(member) ? 'active' : 'inactive');
+        return status === 'active' ? memberStatus === 'active' : memberStatus === 'inactive';
+    });
+}
+
+            if (city) {
+                filtered = filtered.filter(member => member.city === city);
+            }
+
+            const tbody = document.getElementById('membersTable');
+            
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            No se encontraron socios con los filtros aplicados
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(member => {
+                const isActive = isActiveMember(member);
+                const statusBadge = isActive 
+                    ? '<span class="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Activo</span>'
+                    : '<span class="px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Inactivo</span>';
+
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">${member.name}</div>
+                                <div class="text-sm text-gray-500">${member.age} años - ${member.city}</div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-gray-900">${member.email}</div>
+                            <div class="text-sm text-gray-500">${member.phone}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-gray-900">Plan ${getPlanName(member.membershipPlan)}</div>
+                            <div class="text-sm text-gray-500">${formatDate(member.membershipStart)} - ${formatDate(member.membershipEnd)}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">${statusBadge}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button onclick="editMember('${member.id}')" class="text-gym-secondary hover:text-blue-600 mr-3">Editar</button>
+                            <button onclick="deleteMember('${member.id}')" class="text-red-600 hover:text-red-800">Eliminar</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function clearFilters() {
+            document.getElementById('searchMembers').value = '';
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('cityFilter').value = '';
+            loadMembers();
+        }
+
+        function populateCityFilter() {
+            const cities = [...new Set(members.map(m => m.city))].sort();
+            const select = document.getElementById('cityFilter');
+            
+            select.innerHTML = '<option value="">Todas</option>';
+            cities.forEach(city => {
+                select.innerHTML += `<option value="${city}">${city}</option>`;
+            });
+        }
+
+        function savePayment(e) {
+            e.preventDefault();
+
+            const paymentData = {
+                id: Date.now().toString(),
+                memberId: document.getElementById('paymentMember').value,
+                plan: document.getElementById('paymentPlan').value,
+                amount: parseFloat(document.getElementById('paymentAmount').value),
+                date: document.getElementById('paymentDate').value,
+                currency: currentCurrency,
+                createdAt: new Date().toISOString()
+            };
+
+            payments.push(paymentData);
+            localStorage.setItem('gymPayments', JSON.stringify(payments));
+
+            const member = members.find(m => m.id === paymentData.memberId);
+            addActivity('payment_added', `Pago registrado: ${getCurrencySymbol()}${paymentData.amount} - ${member.name}`);
+
+            closePaymentModal();
+            loadPayments();
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+            document.getElementById('paymentModal').classList.remove('flex');
+        }
+
+        function loadMembersToPaymentSelect() {
+            const select = document.getElementById('paymentMember');
+            select.innerHTML = '<option value="">Seleccionar socio</option>';
+            
+            members.forEach(member => {
+                select.innerHTML += `<option value="${member.id}">${member.name}</option>`;
+            });
+        }
+function loadPayments() {
+    const tbody = document.getElementById('paymentsTable');
+    
+    if (payments.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="px-6 py-8 text-center text-gray-500">
+                    No hay pagos registrados
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    const paymentsToShow = payments.slice().reverse(); // Mostrar los más recientes primero
+    
+    tbody.innerHTML = paymentsToShow.map(payment => {
+        const member = members.find(m => m.id === payment.memberId);
+        const memberName = member ? member.name : 'Socio eliminado';
+
+        return `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <input type="checkbox" class="payment-checkbox rounded text-gym-secondary" 
+                           data-id="${payment.id}" 
+                           onchange="togglePaymentSelection('${payment.id}', this)">
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900">${memberName}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">Plan ${getPlanName(payment.plan)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900">${getCurrencySymbol()}${payment.amount.toFixed(2)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">${formatDate(payment.date)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Pagado</span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <button onclick="editPayment('${payment.id}')" class="text-gym-secondary hover:text-blue-600 mr-3">Editar</button>
+                    <button onclick="deletePayment('${payment.id}')" class="text-red-600 hover:text-red-800">Eliminar</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    // Actualizar estado del botón de eliminación masiva
+    updateBulkDeletePaymentsButtonState();
+    updateSelectedPaymentsCount();
+}
+
+
+        function getCurrencySymbol() {
+            const symbols = {
+                'MXN': '$MXN',
+                'USD': '$',
+                'EUR': '€'
+            };
+            return symbols[currentCurrency] || '';
+        }
+
+        function updatePriceDisplay() {
+            const symbol = getCurrencySymbol();
+            document.getElementById('dailyPrice').textContent = `${symbol}${prices.daily}`;
+            document.getElementById('weeklyPrice').textContent = `${symbol}${prices.weekly}`;
+            document.getElementById('biweeklyPrice').textContent = `${symbol}${prices.biweekly}`;
+            document.getElementById('monthlyPrice').textContent = `${symbol}${prices.monthly}`;
+        }
+
+        function editPrice(plan) {
+            const currentPrice = prices[plan];
+            const newPrice = prompt(`Ingrese el nuevo precio para el plan ${getPlanName(plan)}:`, currentPrice);
+            
+            if (newPrice !== null && !isNaN(newPrice) && newPrice > 0) {
+                prices[plan] = parseFloat(newPrice);
+                localStorage.setItem('gymPrices', JSON.stringify(prices));
+                updatePriceDisplay();
+                addActivity('price_updated', `Precio actualizado: Plan ${getPlanName(plan)} - ${getCurrencySymbol()}${newPrice}`);
+            }
+        }
+
+        function addActivity(type, description) {
+            const activity = {
+                id: Date.now().toString(),
+                type: type,
+                description: description,
+                timestamp: new Date().toISOString()
+            };
+
+            activities.push(activity);
+            localStorage.setItem('gymActivities', JSON.stringify(activities));
+        }
+
+        function loadActivities() {
+            const container = document.getElementById('activityList');
+            
+            if (activities.length === 0) {
+                container.innerHTML = '<div class="px-6 py-8 text-center text-gray-500">No hay actividades registradas</div>';
+                return;
+            }
+
+            const sortedActivities = activities.slice().reverse();
+            
+            container.innerHTML = sortedActivities.map(activity => `
+                <div class="px-6 py-4 hover:bg-gray-50">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <span class="text-2xl">${getActivityIcon(activity.type)}</span>
+                        </div>
+                        <div class="ml-4 flex-1">
+                            <p class="text-sm font-medium text-gray-900">${activity.description}</p>
+                            <p class="text-xs text-gray-500">${formatDateTime(activity.timestamp)}</p>
+                        </div>
+                        <div class="text-xs text-gray-400">
+                            ${getActivityTypeName(activity.type)}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getActivityTypeName(type) {
+            const names = {
+                member_added: 'Socio Agregado',
+                member_updated: 'Socio Actualizado',
+                member_deleted: 'Socio Eliminado',
+                payment_added: 'Pago Registrado',
+                price_updated: 'Precio Actualizado'
+            };
+            return names[type] || type;
+        }
+
+        function filterActivities() {
+            const typeFilter = document.getElementById('activityTypeFilter').value;
+            const dateFrom = document.getElementById('dateFromFilter').value;
+            const dateTo = document.getElementById('dateToFilter').value;
+
+            let filtered = activities;
+
+            if (typeFilter) {
+                filtered = filtered.filter(activity => activity.type === typeFilter);
+            }
+
+            if (dateFrom) {
+                filtered = filtered.filter(activity => {
+                    const activityDate = new Date(activity.timestamp).toISOString().split('T')[0];
+                    return activityDate >= dateFrom;
+                });
+            }
+
+            if (dateTo) {
+                filtered = filtered.filter(activity => {
+                    const activityDate = new Date(activity.timestamp).toISOString().split('T')[0];
+                    return activityDate <= dateTo;
+                });
+            }
+
+            const container = document.getElementById('activityList');
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="px-6 py-8 text-center text-gray-500">No se encontraron actividades con los filtros aplicados</div>';
+                return;
+            }
+
+            const sortedFiltered = filtered.slice().reverse();
+            
+            container.innerHTML = sortedFiltered.map(activity => `
+                <div class="px-6 py-4 hover:bg-gray-50">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <span class="text-2xl">${getActivityIcon(activity.type)}</span>
+                        </div>
+                        <div class="ml-4 flex-1">
+                            <p class="text-sm font-medium text-gray-900">${activity.description}</p>
+                            <p class="text-xs text-gray-500">${formatDateTime(activity.timestamp)}</p>
+                        </div>
+                        <div class="text-xs text-gray-400">
+                            ${getActivityTypeName(activity.type)}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Exportar a Excel
+document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+
+function exportToExcel() {
+    // Crear un libro de Excel
+    const wb = XLSX.utils.book_new();
+    
+    // Preparar los datos
+    const data = [
+        ["Nombre", "Email", "Teléfono", "Edad", "Ciudad", "Dirección", "Plan", "Inicio Membresía", "Fin Membresía", "Estado"]
+    ];
+    
+    members.forEach(member => {
+        const isActive = isActiveMember(member);
+        data.push([
+            member.name,
+            member.email,
+            member.phone,
+            member.age,
+            member.city,
+            member.address,
+            getPlanName(member.membershipPlan),
+            formatDate(member.membershipStart),
+            formatDate(member.membershipEnd),
+            isActive ? "Activo" : "Inactivo"
+        ]);
+    });
+    
+    // Crear una hoja de cálculo
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    
+    // Agregar la hoja al libro
+    XLSX.utils.book_append_sheet(wb, ws, "Socios");
+    
+    // Exportar el archivo
+    XLSX.writeFile(wb, `socios_gimnasio_${new Date().toISOString().split('T')[0]}.xlsx`);
+    
+    addActivity('export_excel', 'Exportación de socios a Excel realizada');
+}
+
+// Exportar a PDF
+document.getElementById('exportPDFBtn').addEventListener('click', exportToPDF);
+
+function exportToPDF() {
+    // Crear un nuevo documento PDF
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    // Título
+    doc.setFontSize(18);
+    doc.text('Lista de Socios - GymManager Pro', 14, 15);
+    
+    // Fecha
+    doc.setFontSize(10);
+    doc.text(`Generado: ${new Date().toLocaleString('es-MX')}`, 14, 22);
+    
+    // Encabezados de la tabla
+    const headers = [
+        ["Nombre", "Email", "Teléfono", "Edad", "Plan", "Estado"]
+    ];
+    
+    // Datos de la tabla
+    const data = members.map(member => {
+        const isActive = isActiveMember(member);
+        return [
+            member.name,
+            member.email,
+            member.phone,
+            member.age,
+            getPlanName(member.membershipPlan),
+            isActive ? "Activo" : "Inactivo"
+        ];
+    });
+    
+    // Configuración de la tabla
+    doc.autoTable({
+        head: headers,
+        body: data,
+        startY: 30,
+        styles: {
+            fontSize: 8,
+            cellPadding: 2,
+            overflow: 'linebreak'
+        },
+        headStyles: {
+            fillColor: [31, 41, 55], // gym-primary color
+            textColor: 255
+        },
+        alternateRowStyles: {
+            fillColor: [243, 244, 246] // gray-100
+        }
+    });
+    
+    // Guardar el PDF
+    doc.save(`socios_gimnasio_${new Date().toISOString().split('T')[0]}.pdf`);
+    
+    addActivity('export_pdf', 'Exportación de socios a PDF realizada');
+}
+
+// Importar desde Excel
+document.getElementById('importExcelBtn').addEventListener('click', () => {
+    document.getElementById('excelImportInput').click();
+});
+
+document.getElementById('excelImportInput').addEventListener('change', importFromExcel);
+
+function importFromExcel(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        
+        // Obtener la primera hoja
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        
+        // Convertir a JSON
+        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+        
+        if (confirm(`¿Desea importar ${jsonData.length} socios desde el archivo Excel?`)) {
+            // Procesar los datos
+            const newMembers = jsonData.map(row => {
+                // Mapear los campos del Excel a nuestra estructura de datos
+                // Esto puede necesitar ajustes según la estructura de tu Excel
+                return {
+                    id: Date.now().toString() + Math.floor(Math.random() * 1000),
+                    name: row['Nombre'] || '',
+                    email: row['Email'] || '',
+                    phone: row['Teléfono']?.toString() || '',
+                    age: parseInt(row['Edad']) || 18,
+                    city: row['Ciudad'] || '',
+                    address: row['Dirección'] || '',
+                    membershipPlan: getPlanKey(row['Plan']),
+                    membershipStart: row['Inicio Membresía'] ? formatDateForImport(row['Inicio Membresía']) : new Date().toISOString().split('T')[0],
+                    membershipEnd: row['Fin Membresía'] ? formatDateForImport(row['Fin Membresía']) : calculateMembershipEnd(new Date().toISOString().split('T')[0], getPlanKey(row['Plan'])),
+                    createdAt: new Date().toISOString()
+                };
+            });
+            
+            // Agregar los nuevos miembros
+            members = [...members, ...newMembers];
+            localStorage.setItem('gymMembers', JSON.stringify(members));
+            
+            // Registrar actividad
+            addActivity('import_excel', `Importación de ${newMembers.length} socios desde Excel`);
+            
+            // Recargar la lista
+            loadMembers();
+            updateDashboard();
+            
+            alert('Importación completada con éxito');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+    
+    // Limpiar el input para permitir la misma selección de archivo otra vez
+    e.target.value = '';
+}
+
+// Función auxiliar para convertir el nombre del plan a su clave
+function getPlanKey(planName) {
+    const plans = {
+        'Diario': 'daily',
+        'Semanal': 'weekly',
+        'Quincenal': 'biweekly',
+        'Mensual': 'monthly'
+    };
+    return plans[planName] || 'monthly';
+}
+
+// Función auxiliar para formatear fechas desde Excel
+function formatDateForImport(dateValue) {
+    if (dateValue instanceof Date) {
+        return dateValue.toISOString().split('T')[0];
+    }
+    
+    // Si es un número (días desde 1900 en Excel)
+    if (typeof dateValue === 'number') {
+        const date = new Date(1900, 0, dateValue - 1);
+        return date.toISOString().split('T')[0];
+    }
+    
+    // Si ya es una cadena de fecha
+    if (typeof dateValue === 'string') {
+        // Intentar parsear la fecha
+        const parsedDate = new Date(dateValue);
+        if (!isNaN(parsedDate.getTime())) {
+            return parsedDate.toISOString().split('T')[0];
+        }
+    }
+    
+    // Si no se puede parsear, usar la fecha actual
+    return new Date().toISOString().split('T')[0];
+}
+
+// Agrega este evento después de inicializar los event listeners
+document.getElementById('memberPhoto').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(event) {
+        memberPhotoBase64 = event.target.result;
+        document.getElementById('memberPhotoPreview').src = memberPhotoBase64;
+    };
+    reader.readAsDataURL(file);
+});
+
+// Exportar pagos a PDF
+document.getElementById('exportPaymentsPDFBtn').addEventListener('click', exportPaymentsToPDF);
+
+function exportPaymentsToPDF() {
+    // Crear un nuevo documento PDF
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    // Título
+    doc.setFontSize(18);
+    doc.text('Reporte de Pagos - GymManager Pro', 14, 15);
+    
+    // Fecha y moneda
+    doc.setFontSize(10);
+    doc.text(`Generado: ${new Date().toLocaleString('es-MX')} | Moneda: ${currentCurrency}`, 14, 22);
+    
+    // Totales
+    const totalPayments = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    doc.text(`Total de pagos: ${getCurrencySymbol()}${totalPayments.toFixed(2)}`, 14, 29);
+    
+    // Encabezados de la tabla
+    const headers = [
+        ["Socio", "Plan", "Monto", "Fecha", "Estado"]
+    ];
+    
+    // Datos de la tabla
+    const data = payments.map(payment => {
+        const member = members.find(m => m.id === payment.memberId);
+        const memberName = member ? member.name : 'Socio eliminado';
+        
+        return [
+            memberName,
+            getPlanName(payment.plan),
+            `${getCurrencySymbol()}${payment.amount.toFixed(2)}`,
+            formatDate(payment.date),
+            "Pagado"
+        ];
+    }).reverse(); // Mostrar los más recientes primero
+    
+    // Configuración de la tabla
+    doc.autoTable({
+        head: headers,
+        body: data,
+        startY: 35,
+        styles: {
+            fontSize: 8,
+            cellPadding: 2,
+            overflow: 'linebreak'
+        },
+        headStyles: {
+            fillColor: [31, 41, 55], // gym-primary color
+            textColor: 255
+        },
+        alternateRowStyles: {
+            fillColor: [243, 244, 246] // gray-100
+        },
+        columnStyles: {
+            2: { cellWidth: 'auto', halign: 'right' } // Alinear monto a la derecha
+        }
+    });
+    
+    // Pie de página
+    const pageCount = doc.internal.getNumberOfPages();
+    for(let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text(`Página ${i} de ${pageCount}`, doc.internal.pageSize.width - 25, doc.internal.pageSize.height - 10);
+    }
+    
+    // Guardar el PDF
+    doc.save(`pagos_gimnasio_${new Date().toISOString().split('T')[0]}.pdf`);
+    
+    addActivity('export_pdf', 'Exportación de pagos a PDF realizada');
+}
+
+function filterPayments() {
+    const dateFrom = document.getElementById('paymentDateFromFilter').value;
+    const dateTo = document.getElementById('paymentDateToFilter').value;
+    
+    let filtered = payments;
+    
+    if (dateFrom) {
+        filtered = filtered.filter(payment => payment.date >= dateFrom);
+    }
+    
+    if (dateTo) {
+        filtered = filtered.filter(payment => payment.date <= dateTo);
+    }
+    
+    renderPaymentsTable(filtered.reverse()); // Mostrar los más recientes primero
+}
+
+function clearPaymentFilters() {
+    document.getElementById('paymentDateFromFilter').value = '';
+    document.getElementById('paymentDateToFilter').value = '';
+    loadPayments();
+}
+
+
+// Modificar la función renderPaymentsTable para incluir checkboxes y botones de acción
+function renderPaymentsTable(paymentsToRender) {
+    const tbody = document.getElementById('paymentsTable');
+    
+    if (paymentsToRender.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="px-6 py-8 text-center text-gray-500">
+                    No hay pagos registrados
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = paymentsToRender.map(payment => {
+        const member = members.find(m => m.id === payment.memberId);
+        const memberName = member ? member.name : 'Socio eliminado';
+
+        return `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <input type="checkbox" class="payment-checkbox rounded text-gym-secondary" 
+                           data-id="${payment.id}" 
+                           onchange="togglePaymentSelection('${payment.id}', this)">
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900">${memberName}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">Plan ${getPlanName(payment.plan)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900">${getCurrencySymbol()}${payment.amount.toFixed(2)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">${formatDate(payment.date)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Pagado</span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <button onclick="editPayment('${payment.id}')" class="text-gym-secondary hover:text-blue-600 mr-3">Editar</button>
+                    <button onclick="deletePayment('${payment.id}')" class="text-red-600 hover:text-red-800">Eliminar</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    // Actualizar estado del botón de eliminación masiva
+    updateBulkDeletePaymentsButtonState();
+    updateSelectedPaymentsCount();
+}
+
+// Modifica la función loadPayments para usar renderPaymentsTable
+function loadPayments() {
+    renderPaymentsTable(payments.slice(-10).reverse());
+}
+
+// Inicializar POS
+function initializePOS() {
+    loadProducts();
+    loadCategories();
+    setupPOSEventListeners();
+}
+
+// Configurar event listeners del POS
+function setupPOSEventListeners() {
+    // Productos
+    document.getElementById('addProductBtn').addEventListener('click', () => {
+        editingProductId = null;
+        document.getElementById('productModalTitle').textContent = 'Nuevo Producto';
+        document.getElementById('productForm').reset();
+        document.getElementById('productModal').classList.remove('hidden');
+        document.getElementById('productModal').classList.add('flex');
+    });
+    
+    document.getElementById('cancelProductBtn').addEventListener('click', closeProductModal);
+    document.getElementById('productForm').addEventListener('submit', saveProduct);
+    
+ // Exportar PDF de ventas
+    document.getElementById('exportSalesPDFBtn').addEventListener('click', exportSalesPDF);
+    document.getElementById('exportVisibleSalesPDFBtn').addEventListener('click', exportVisibleSalesPDF);
+    document.getElementById('exportAllSalesPDFBtn').addEventListener('click', exportAllSalesPDF);
+
+
+    // Ventas
+    document.getElementById('clearCartBtn').addEventListener('click', clearCart);
+    document.getElementById('checkoutBtn').addEventListener('click', checkout);
+    document.getElementById('closeSalesBtn').addEventListener('click', closeSalesModal);
+    document.getElementById('viewSalesBtn').addEventListener('click', viewSales);
+    
+    // Filtros
+    document.getElementById('productSearch').addEventListener('input', filterProducts);
+    document.getElementById('productCategoryFilter').addEventListener('change', filterProducts);
+    document.getElementById('salesDateFilter').addEventListener('change', filterSales);
+    
+    // Métodos de pago
+    document.querySelectorAll('.payment-method').forEach(btn => {
+        btn.addEventListener('click', function() {
+            currentPaymentMethod = this.dataset.method;
+            document.querySelectorAll('.payment-method').forEach(b => {
+                b.classList.remove('ring-2', 'ring-gym-secondary');
+            });
+            this.classList.add('ring-2', 'ring-gym-secondary');
+        });
+    });
+    
+    // Cerrar modales al hacer clic fuera
+    document.getElementById('productModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeProductModal();
+    });
+    document.getElementById('salesModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeSalesModal();
+    });
+}
+
+// Cargar productos
+function loadProducts() {
+    const productsGrid = document.getElementById('productsGrid');
+    productsGrid.innerHTML = '';
+    
+    if (products.length === 0) {
+        productsGrid.innerHTML = '<p class="text-gray-500 col-span-full text-center py-8">No hay productos registrados</p>';
+        return;
+    }
+    
+    products.forEach(product => {
+        const productCard = document.createElement('div');
+        productCard.className = 'bg-white border border-gray-200 rounded-lg p-3 hover:shadow-md transition cursor-pointer';
+        productCard.innerHTML = `
+            <div class="flex flex-col h-full">
+                <div class="flex-grow">
+                    <h4 class="font-medium text-gym-primary">${product.name}</h4>
+                    <p class="text-sm text-gray-600 mb-2">${product.category}</p>
+                    <p class="text-xs text-gray-500">${product.description || 'Sin descripción'}</p>
+                </div>
+                <div class="mt-4 flex justify-between items-end">
+                    <div>
+                        <span class="text-lg font-bold">${getCurrencySymbol()}${product.price.toFixed(2)}</span>
+                        <span class="text-xs text-gray-500 block">Stock: ${product.stock}</span>
+                    </div>
+                    <div class="flex space-x-1">
+                        <button onclick="editProduct('${product.id}')" class="text-gym-secondary hover:text-blue-600 p-1">
+                            ✏️
+                        </button>
+                        <button onclick="deleteProduct('${product.id}')" class="text-red-600 hover:text-red-800 p-1">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        productCard.addEventListener('click', () => addToCart(product.id));
+        productsGrid.appendChild(productCard);
+    });
+}
+
+// Cargar categorías
+function loadCategories() {
+    const categories = [...new Set(products.map(p => p.category))].sort();
+    const select = document.getElementById('productCategoryFilter');
+    
+    select.innerHTML = '<option value="">Todas las categorías</option>';
+    categories.forEach(category => {
+        select.innerHTML += `<option value="${category}">${category}</option>`;
+    });
+}
+
+// Filtrar productos
+function filterProducts() {
+    const search = document.getElementById('productSearch').value.toLowerCase();
+    const category = document.getElementById('productCategoryFilter').value;
+    
+    let filtered = products;
+    
+    if (search) {
+        filtered = filtered.filter(product => 
+            product.name.toLowerCase().includes(search) ||
+            product.description.toLowerCase().includes(search) ||
+            product.category.toLowerCase().includes(search)
+        );
+    }
+    
+    if (category) {
+        filtered = filtered.filter(product => product.category === category);
+    }
+    
+    const productsGrid = document.getElementById('productsGrid');
+    productsGrid.innerHTML = '';
+    
+    if (filtered.length === 0) {
+        productsGrid.innerHTML = '<p class="text-gray-500 col-span-full text-center py-8">No se encontraron productos</p>';
+        return;
+    }
+    
+    filtered.forEach(product => {
+        const productCard = document.createElement('div');
+        productCard.className = 'bg-white border border-gray-200 rounded-lg p-3 hover:shadow-md transition cursor-pointer';
+        productCard.innerHTML = `
+            <div class="flex flex-col h-full">
+                <div class="flex-grow">
+                    <h4 class="font-medium text-gym-primary">${product.name}</h4>
+                    <p class="text-sm text-gray-600 mb-2">${product.category}</p>
+                    <p class="text-xs text-gray-500">${product.description || 'Sin descripción'}</p>
+                </div>
+                <div class="mt-4 flex justify-between items-end">
+                    <div>
+                        <span class="text-lg font-bold">${getCurrencySymbol()}${product.price.toFixed(2)}</span>
+                        <span class="text-xs text-gray-500 block">Stock: ${product.stock}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        productCard.addEventListener('click', () => addToCart(product.id));
+        productsGrid.appendChild(productCard);
+    });
+}
+
+// Funciones del carrito
+function addToCart(productId) {
+    const product = products.find(p => p.id === productId);
+    if (!product || product.stock <= 0) return;
+    
+    const existingItem = cart.find(item => item.product.id === productId);
+    
+    if (existingItem) {
+        if (existingItem.quantity < product.stock) {
+            existingItem.quantity++;
+        } else {
+            alert('No hay suficiente stock disponible');
+            return;
+        }
+    } else {
+        cart.push({
+            product: product,
+            quantity: 1
+        });
+    }
+    
+    updateCart();
+}
+
+function updateCart() {
+    const cartItems = document.getElementById('cartItems');
+    
+    if (cart.length === 0) {
+        cartItems.innerHTML = '<p class="text-gray-500 text-center py-4">No hay productos agregados</p>';
+        document.getElementById('cartSubtotal').textContent = `${getCurrencySymbol()}0.00`;
+        document.getElementById('cartTax').textContent = `${getCurrencySymbol()}0.00`;
+        document.getElementById('cartTotal').textContent = `${getCurrencySymbol()}0.00`;
+        return;
+    }
+    
+    cartItems.innerHTML = '';
+    
+    let subtotal = 0;
+    
+    cart.forEach(item => {
+        const itemTotal = item.product.price * item.quantity;
+        subtotal += itemTotal;
+        
+        const cartItem = document.createElement('div');
+        cartItem.className = 'flex justify-between items-center p-2 bg-gray-50 rounded';
+        cartItem.innerHTML = `
+            <div>
+                <h4 class="font-medium">${item.product.name}</h4>
+                <p class="text-sm text-gray-500">${getCurrencySymbol()}${item.product.price.toFixed(2)} x ${item.quantity}</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="font-medium">${getCurrencySymbol()}${itemTotal.toFixed(2)}</span>
+                <button onclick="removeFromCart('${item.product.id}')" class="text-red-600 hover:text-red-800">
+                    ×
+                </button>
+            </div>
+        `;
+        cartItems.appendChild(cartItem);
+    });
+    
+    // Cambia el cálculo del IVA a 0%
+    const tax = 0; // IVA 0%
+    const total = subtotal; // Total igual al subtotal
+    
+    document.getElementById('cartSubtotal').textContent = `${getCurrencySymbol()}${subtotal.toFixed(2)}`;
+    document.getElementById('cartTax').textContent = `${getCurrencySymbol()}0.00`; // Siempre muestra 0
+    document.getElementById('cartTotal').textContent = `${getCurrencySymbol()}${subtotal.toFixed(2)}`; // Muestra solo el subtotal
+}
+
+function removeFromCart(productId) {
+    const itemIndex = cart.findIndex(item => item.product.id === productId);
+    if (itemIndex !== -1) {
+        if (cart[itemIndex].quantity > 1) {
+            cart[itemIndex].quantity--;
+        } else {
+            cart.splice(itemIndex, 1);
+        }
+    }
+    updateCart();
+}
+
+function clearCart() {
+    if (cart.length === 0) return;
+    if (confirm('¿Estás seguro de vaciar el carrito?')) {
+        cart = [];
+        updateCart();
+    }
+}
+
+// Procesar pago
+function checkout() {
+    if (cart.length === 0) {
+        alert('No hay productos en el carrito');
+        return;
+    }
+    
+    // Verificar stock
+    for (const item of cart) {
+        const product = products.find(p => p.id === item.product.id);
+        if (product.stock < item.quantity) {
+            alert(`No hay suficiente stock de ${product.name}`);
+            return;
+        }
+    }
+    
+    // Cambia el cálculo para IVA 0%
+    const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+    const tax = 0; // IVA 0%
+    const total = subtotal; // Total igual al subtotal
+    
+    // Registrar venta
+    const sale = {
+        id: Date.now().toString(),
+        date: new Date().toISOString(),
+        items: cart.map(item => ({
+            productId: item.product.id,
+            name: item.product.name,
+            price: item.product.price,
+            quantity: item.quantity
+        })),
+        subtotal: subtotal,
+        tax: 0, // Guardamos 0 como IVA
+        total: subtotal, // Guardamos el subtotal como total
+        paymentMethod: currentPaymentMethod,
+        currency: currentCurrency
+    };
+    
+    sales.push(sale);
+    localStorage.setItem('gymSales', JSON.stringify(sales));
+    
+    // Actualizar stock
+    cart.forEach(item => {
+        const productIndex = products.findIndex(p => p.id === item.product.id);
+        if (productIndex !== -1) {
+            products[productIndex].stock -= item.quantity;
+        }
+    });
+    localStorage.setItem('gymProducts', JSON.stringify(products));
+    
+    // Modifica el mensaje de actividad
+    addActivity('sale_completed', `Venta realizada por ${getCurrencySymbol()}${subtotal.toFixed(2)} (${currentPaymentMethod})`);
+    
+    // Limpiar carrito
+    cart = [];
+    updateCart();
+    
+    // Modifica el mensaje de alerta
+    alert(`Venta completada por ${getCurrencySymbol()}${subtotal.toFixed(2)}\nMétodo: ${currentPaymentMethod}`);
+}
+
+// Gestión de productos
+function saveProduct(e) {
+    e.preventDefault();
+    
+    const productData = {
+        id: editingProductId || Date.now().toString(),
+        name: document.getElementById('productName').value,
+        category: document.getElementById('productCategory').value,
+        price: parseFloat(document.getElementById('productPrice').value),
+        stock: parseInt(document.getElementById('productStock').value),
+        description: document.getElementById('productDescription').value,
+        createdAt: new Date().toISOString()
+    };
+    
+    if (editingProductId) {
+        const index = products.findIndex(p => p.id === editingProductId);
+        products[index] = productData;
+        addActivity('product_updated', `Producto actualizado: ${productData.name}`);
+    } else {
+        products.push(productData);
+        addActivity('product_added', `Nuevo producto agregado: ${productData.name}`);
+    }
+    
+    localStorage.setItem('gymProducts', JSON.stringify(products));
+    closeProductModal();
+    loadProducts();
+    loadCategories();
+}
+
+function editProduct(id) {
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    
+    editingProductId = id;
+    document.getElementById('productModalTitle').textContent = 'Editar Producto';
+    document.getElementById('productName').value = product.name;
+    document.getElementById('productCategory').value = product.category;
+    document.getElementById('productPrice').value = product.price;
+    document.getElementById('productStock').value = product.stock;
+    document.getElementById('productDescription').value = product.description || '';
+    
+    document.getElementById('productModal').classList.remove('hidden');
+    document.getElementById('productModal').classList.add('flex');
+}
+
+function deleteProduct(id) {
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    
+    if (confirm(`¿Estás seguro de eliminar el producto "${product.name}"?`)) {
+        products = products.filter(p => p.id !== id);
+        localStorage.setItem('gymProducts', JSON.stringify(products));
+        addActivity('product_deleted', `Producto eliminado: ${product.name}`);
+        loadProducts();
+        loadCategories();
+    }
+}
+
+function closeProductModal() {
+    document.getElementById('productModal').classList.add('hidden');
+    document.getElementById('productModal').classList.remove('flex');
+    editingProductId = null;
+}
+
+// Historial de ventas
+function viewSales() {
+    document.getElementById('salesModal').classList.remove('hidden');
+    document.getElementById('salesModal').classList.add('flex');
+    document.getElementById('salesDateFilter').value = new Date().toISOString().split('T')[0];
+    filterSales();
+}
+
+function closeSalesModal() {
+    document.getElementById('salesModal').classList.add('hidden');
+    document.getElementById('salesModal').classList.remove('flex');
+}
+
+// Modificar la función filterSales para guardar las ventas filtradas
+function filterSales() {
+    const dateFilter = document.getElementById('salesDateFilter').value;
+    
+    if (dateFilter) {
+        filteredSales = sales.filter(sale => sale.date.split('T')[0] === dateFilter);
+    } else {
+        filteredSales = [...sales]; // Copia de todas las ventas
+    }
+    
+    const salesTable = document.getElementById('salesTable');
+    const salesSummary = document.getElementById('salesSummary');
+    
+    if (filteredSales.length === 0) {
+        salesTable.innerHTML = `
+            <tr>
+                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                    No hay ventas registradas
+                </td>
+            </tr>
+        `;
+        salesSummary.classList.add('hidden');
+        return;
+    }
+    
+    // Mostrar resumen
+    salesSummary.classList.remove('hidden');
+    const totalAmount = filteredSales.reduce((sum, sale) => sum + sale.total, 0);
+    const totalProducts = filteredSales.reduce((sum, sale) => 
+        sum + sale.items.reduce((itemSum, item) => itemSum + item.quantity, 0), 0);
+    
+    document.getElementById('summaryTotalSales').textContent = filteredSales.length;
+    document.getElementById('summaryTotalAmount').textContent = `${getCurrencySymbol()}${totalAmount.toFixed(2)}`;
+    document.getElementById('summaryTotalProducts').textContent = totalProducts;
+    
+    // Llenar tabla
+    salesTable.innerHTML = filteredSales.reverse().map(sale => {
+        const productsList = sale.items.map(item => 
+            `${item.name} (${item.quantity} x ${getCurrencySymbol()}${item.price.toFixed(2)})`
+        ).join(', ');
+        
+        return `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${sale.id.slice(-6)}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatDateTime(sale.date)}</td>
+                <td class="px-6 py-4 text-sm text-gray-500">${productsList}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${getCurrencySymbol()}${sale.total.toFixed(2)}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <span class="px-2 py-1 text-xs font-semibold rounded-full ${
+                        sale.paymentMethod === 'efectivo' ? 'bg-green-100 text-green-800' :
+                        sale.paymentMethod === 'tarjeta' ? 'bg-blue-100 text-blue-800' :
+                        'bg-purple-100 text-purple-800'
+                    }">
+                        ${sale.paymentMethod}
+                    </span>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+
+function toggleMemberStatus(id, status) {
+    const memberIndex = members.findIndex(m => m.id === id);
+    if (memberIndex === -1) return;
+    
+    const currentStatus = members[memberIndex].status || (isActiveMember(members[memberIndex]) ? 'active' : 'inactive');
+    
+    if (currentStatus === status) {
+        return; // Ya está en el estado deseado
+    }
+    
+    members[memberIndex].status = status;
+    localStorage.setItem('gymMembers', JSON.stringify(members));
+    
+    const action = status === 'active' ? 'activado' : 'desactivado';
+    addActivity('member_updated', `Socio ${action}: ${members[memberIndex].name}`);
+    
+    loadMembers();
+    updateDashboard();
+}
+
+
+// Función para alternar selección de todos los miembros
+function toggleSelectAllMembers(e) {
+    const checkboxes = document.querySelectorAll('.member-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = e.target.checked;
+        const memberId = checkbox.dataset.id;
+        if (e.target.checked) {
+            if (!selectedMembers.includes(memberId)) {
+                selectedMembers.push(memberId);
+            }
+        } else {
+            selectedMembers = selectedMembers.filter(id => id !== memberId);
+        }
+    });
+    updateBulkDeleteButtonState();
+}
+
+// Función para manejar la selección individual de miembros
+function toggleMemberSelection(memberId, checkbox) {
+    if (checkbox.checked) {
+        if (!selectedMembers.includes(memberId)) {
+            selectedMembers.push(memberId);
+        }
+    } else {
+        selectedMembers = selectedMembers.filter(id => id !== memberId);
+        document.getElementById('selectAllMembers').checked = false;
+    }
+    updateBulkDeleteButtonState();
+}
+
+// Actualizar estado del botón de eliminación masiva
+function updateBulkDeleteButtonState() {
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    if (selectedMembers.length > 0) {
+        bulkDeleteBtn.disabled = false;
+        bulkDeleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else {
+        bulkDeleteBtn.disabled = true;
+        bulkDeleteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+}
+
+// Abrir modal de confirmación de eliminación masiva
+function openBulkDeleteModal() {
+    if (selectedMembers.length === 0) return;
+    
+    const message = `¿Estás seguro de que deseas eliminar ${selectedMembers.length} socio(s) seleccionado(s)? Esta acción no se puede deshacer.`;
+    document.getElementById('bulkDeleteMessage').textContent = message;
+    document.getElementById('bulkDeleteModal').classList.remove('hidden');
+    document.getElementById('bulkDeleteModal').classList.add('flex');
+}
+
+// Cerrar modal de eliminación masiva
+function closeBulkDeleteModal() {
+    document.getElementById('bulkDeleteModal').classList.add('hidden');
+    document.getElementById('bulkDeleteModal').classList.remove('flex');
+}
+
+// Confirmar eliminación masiva
+function confirmBulkDelete() {
+    if (selectedMembers.length === 0) {
+        closeBulkDeleteModal();
+        return;
+    }
+    
+    // Filtrar miembros eliminados
+    const membersToDelete = members.filter(member => selectedMembers.includes(member.id));
+    const memberNames = membersToDelete.map(member => member.name).join(', ');
+    
+    // Eliminar miembros
+    members = members.filter(member => !selectedMembers.includes(member.id));
+    localStorage.setItem('gymMembers', JSON.stringify(members));
+    
+    // Registrar actividad
+    addActivity('members_bulk_deleted', `Eliminación masiva de ${selectedMembers.length} socios: ${memberNames}`);
+    
+    // Reiniciar selección
+    selectedMembers = [];
+    document.getElementById('selectAllMembers').checked = false;
+    
+    // Actualizar interfaz
+    closeBulkDeleteModal();
+    loadMembers();
+    updateDashboard();
+    
+    alert(`Se eliminaron ${membersToDelete.length} socio(s) correctamente.`);
+}
+
+
+// Función para alternar selección de todos los pagos
+function toggleSelectAllPayments(e) {
+    const checkboxes = document.querySelectorAll('.payment-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = e.target.checked;
+        const paymentId = checkbox.dataset.id;
+        if (e.target.checked) {
+            if (!selectedPayments.includes(paymentId)) {
+                selectedPayments.push(paymentId);
+            }
+        } else {
+            selectedPayments = selectedPayments.filter(id => id !== paymentId);
+        }
+    });
+    updateBulkDeletePaymentsButtonState();
+    updateSelectedPaymentsCount();
+}
+
+// Función para manejar la selección individual de pagos
+function togglePaymentSelection(paymentId, checkbox) {
+    if (checkbox.checked) {
+        if (!selectedPayments.includes(paymentId)) {
+            selectedPayments.push(paymentId);
+        }
+    } else {
+        selectedPayments = selectedPayments.filter(id => id !== paymentId);
+        document.getElementById('selectAllPayments').checked = false;
+    }
+    updateBulkDeletePaymentsButtonState();
+    updateSelectedPaymentsCount();
+}
+
+// Actualizar estado del botón de eliminación masiva de pagos
+function updateBulkDeletePaymentsButtonState() {
+    const bulkDeleteBtn = document.getElementById('bulkDeletePaymentsBtn');
+    if (selectedPayments.length > 0) {
+        bulkDeleteBtn.disabled = false;
+        bulkDeleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else {
+        bulkDeleteBtn.disabled = true;
+        bulkDeleteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+}
+
+// Actualizar contador de pagos seleccionados
+function updateSelectedPaymentsCount() {
+    const countElement = document.getElementById('selectedPaymentsCount');
+    if (selectedPayments.length > 0) {
+        countElement.textContent = `${selectedPayments.length} pago(s) seleccionado(s)`;
+        countElement.classList.remove('hidden');
+    } else {
+        countElement.classList.add('hidden');
+    }
+}
+
+// Abrir modal de confirmación de eliminación masiva de pagos
+function openBulkDeletePaymentsModal() {
+    if (selectedPayments.length === 0) return;
+    
+    const message = `¿Estás seguro de que deseas eliminar ${selectedPayments.length} pago(s) seleccionado(s)? Esta acción no se puede deshacer.`;
+    document.getElementById('bulkDeletePaymentsMessage').textContent = message;
+    document.getElementById('bulkDeletePaymentsModal').classList.remove('hidden');
+    document.getElementById('bulkDeletePaymentsModal').classList.add('flex');
+}
+
+// Cerrar modal de eliminación masiva de pagos
+function closeBulkDeletePaymentsModal() {
+    document.getElementById('bulkDeletePaymentsModal').classList.add('hidden');
+    document.getElementById('bulkDeletePaymentsModal').classList.remove('flex');
+}
+
+// Confirmar eliminación masiva de pagos
+function confirmBulkDeletePayments() {
+    if (selectedPayments.length === 0) {
+        closeBulkDeletePaymentsModal();
+        return;
+    }
+    
+    // Filtrar pagos eliminados
+    const paymentsToDelete = payments.filter(payment => selectedPayments.includes(payment.id));
+    
+    // Eliminar pagos
+    payments = payments.filter(payment => !selectedPayments.includes(payment.id));
+    localStorage.setItem('gymPayments', JSON.stringify(payments));
+    
+    // Registrar actividad
+    addActivity('payments_bulk_deleted', `Eliminación masiva de ${selectedPayments.length} pagos`);
+    
+    // Reiniciar selección
+    selectedPayments = [];
+    document.getElementById('selectAllPayments').checked = false;
+    
+    // Actualizar interfaz
+    closeBulkDeletePaymentsModal();
+    loadPayments();
+    updateSelectedPaymentsCount();
+    
+    alert(`Se eliminaron ${paymentsToDelete.length} pago(s) correctamente.`);
+}
+
+// Función para editar un pago
+function editPayment(id) {
+    const payment = payments.find(p => p.id === id);
+    if (!payment) return;
+    
+    editingPaymentId = id;
+    
+    // Llenar el formulario con los datos del pago
+    document.getElementById('editPaymentId').value = payment.id;
+    document.getElementById('editPaymentMember').value = payment.memberId;
+    document.getElementById('editPaymentPlan').value = payment.plan;
+    document.getElementById('editPaymentAmount').value = payment.amount;
+    document.getElementById('editPaymentDate').value = payment.date;
+    
+    // Cargar miembros en el select (solo para visualización)
+    const memberSelect = document.getElementById('editPaymentMember');
+    memberSelect.innerHTML = '<option value="">Seleccionar socio</option>';
+    
+    members.forEach(member => {
+        const selected = member.id === payment.memberId ? 'selected' : '';
+        memberSelect.innerHTML += `<option value="${member.id}" ${selected}>${member.name}</option>`;
+    });
+    
+    // Mostrar modal
+    document.getElementById('editPaymentModal').classList.remove('hidden');
+    document.getElementById('editPaymentModal').classList.add('flex');
+}
+
+// Cerrar modal de edición de pago
+function closeEditPaymentModal() {
+    document.getElementById('editPaymentModal').classList.add('hidden');
+    document.getElementById('editPaymentModal').classList.remove('flex');
+    editingPaymentId = null;
+}
+
+// Actualizar pago
+function updatePayment(e) {
+    e.preventDefault();
+    
+    const paymentData = {
+        id: editingPaymentId,
+        memberId: document.getElementById('editPaymentMember').value,
+        plan: document.getElementById('editPaymentPlan').value,
+        amount: parseFloat(document.getElementById('editPaymentAmount').value),
+        date: document.getElementById('editPaymentDate').value,
+        currency: currentCurrency
+    };
+    
+    // Encontrar y actualizar el pago
+    const index = payments.findIndex(p => p.id === editingPaymentId);
+    if (index !== -1) {
+        // Mantener la fecha de creación original
+        paymentData.createdAt = payments[index].createdAt;
+        
+        payments[index] = paymentData;
+        localStorage.setItem('gymPayments', JSON.stringify(payments));
+        
+        const member = members.find(m => m.id === paymentData.memberId);
+        addActivity('payment_updated', `Pago actualizado: ${getCurrencySymbol()}${paymentData.amount} - ${member ? member.name : 'Socio desconocido'}`);
+        
+        closeEditPaymentModal();
+        loadPayments();
+    }
+}
+
+// Función para solicitar eliminación de un pago
+function deletePayment(id) {
+    deletingPaymentId = id;
+    const payment = payments.find(p => p.id === id);
+    
+    if (!payment) return;
+    
+    const member = members.find(m => m.id === payment.memberId);
+    const message = `¿Estás seguro de que deseas eliminar el pago de ${member ? member.name : 'socio desconocido'} por ${getCurrencySymbol()}${payment.amount}?`;
+    
+    document.getElementById('deletePaymentMessage').textContent = message;
+    document.getElementById('deletePaymentModal').classList.remove('hidden');
+    document.getElementById('deletePaymentModal').classList.add('flex');
+}
+
+// Cerrar modal de eliminación de pago
+function closeDeletePaymentModal() {
+    document.getElementById('deletePaymentModal').classList.add('hidden');
+    document.getElementById('deletePaymentModal').classList.remove('flex');
+    deletingPaymentId = null;
+}
+
+// Confirmar eliminación de pago
+function confirmDeletePayment() {
+    if (!deletingPaymentId) {
+        closeDeletePaymentModal();
+        return;
+    }
+    
+    const paymentIndex = payments.findIndex(p => p.id === deletingPaymentId);
+    if (paymentIndex === -1) {
+        closeDeletePaymentModal();
+        return;
+    }
+    
+    const deletedPayment = payments[paymentIndex];
+    const member = members.find(m => m.id === deletedPayment.memberId);
+    
+    // Eliminar el pago
+    payments.splice(paymentIndex, 1);
+    localStorage.setItem('gymPayments', JSON.stringify(payments));
+    
+    // Registrar actividad
+    addActivity('payment_deleted', `Pago eliminado: ${getCurrencySymbol()}${deletedPayment.amount} - ${member ? member.name : 'Socio desconocido'}`);
+    
+    closeDeletePaymentModal();
+    loadPayments();
+    
+    alert('Pago eliminado correctamente.');
+}
+
+// Función para exportar PDF del historial de ventas visible
+function exportVisibleSalesPDF() {
+    if (filteredSales.length === 0) {
+        alert('No hay ventas visibles para exportar');
+        return;
+    }
+    
+    generateSalesPDF(filteredSales, 'ventas_visibles');
+}
+
+// Función para exportar PDF de todo el historial de ventas
+function exportAllSalesPDF() {
+    if (sales.length === 0) {
+        alert('No hay ventas registradas para exportar');
+        return;
+    }
+    
+    generateSalesPDF(sales, 'historial_ventas_completo');
+}
+
+// Función para exportar PDF desde el botón principal
+function exportSalesPDF() {
+    if (sales.length === 0) {
+        alert('No hay ventas registradas para exportar');
+        return;
+    }
+    
+    generateSalesPDF(sales, 'reporte_ventas_pos');
+}
+
+// Función principal para generar el PDF de ventas
+function generateSalesPDF(salesData, filename) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    // Título
+    doc.setFontSize(18);
+    doc.setTextColor(31, 41, 55); // gym-primary color
+    doc.text('Reporte de Ventas - Punto de Venta', 14, 15);
+    
+    // Fecha de generación
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Generado: ${new Date().toLocaleString('es-MX')}`, 14, 22);
+    
+    // Estadísticas resumidas
+    const totalSales = salesData.length;
+    const totalAmount = salesData.reduce((sum, sale) => sum + sale.total, 0);
+    const totalProducts = salesData.reduce((sum, sale) => 
+        sum + sale.items.reduce((itemSum, item) => itemSum + item.quantity, 0), 0);
+    
+    doc.setFontSize(12);
+    doc.setTextColor(31, 41, 55);
+    doc.text(`Total de Ventas: ${totalSales}`, 14, 32);
+    doc.text(`Monto Total: ${getCurrencySymbol()}${totalAmount.toFixed(2)}`, 14, 39);
+    doc.text(`Productos Vendidos: ${totalProducts}`, 14, 46);
+    
+    // Encabezados de la tabla
+    const headers = [
+        ["ID", "Fecha", "Productos", "Total", "Método"]
+    ];
+    
+    // Datos de la tabla
+    const tableData = salesData.map(sale => {
+        const productsList = sale.items.map(item => 
+            `${item.name} (${item.quantity})`
+        ).join(', ');
+        
+        return [
+            sale.id.slice(-6), // ID corto
+            formatDate(sale.date),
+            productsList,
+            `${getCurrencySymbol()}${sale.total.toFixed(2)}`,
+            sale.paymentMethod
+        ];
+    });
+    
+    // Configuración de la tabla
+    doc.autoTable({
+        head: headers,
+        body: tableData,
+        startY: 55,
+        theme: 'grid',
+        styles: {
+            fontSize: 8,
+            cellPadding: 2,
+            overflow: 'linebreak'
+        },
+        headStyles: {
+            fillColor: [31, 41, 55], // gym-primary color
+            textColor: 255,
+            fontStyle: 'bold'
+        },
+        alternateRowStyles: {
+            fillColor: [243, 244, 246] // gray-100
+        },
+        columnStyles: {
+            3: { cellWidth: 'auto', halign: 'right' }, // Alinear total a la derecha
+            4: { cellWidth: 25 } // Método de pago más estrecho
+        },
+        margin: { top: 55 }
+    });
+    
+    // Pie de página con totales
+    const finalY = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(10);
+    doc.setTextColor(31, 41, 55);
+    doc.setFont(undefined, 'bold');
+    doc.text(`RESUMEN FINAL:`, 14, finalY);
+    doc.text(`Total Ventas: ${totalSales}`, 14, finalY + 7);
+    doc.text(`Monto Total: ${getCurrencySymbol()}${totalAmount.toFixed(2)}`, 14, finalY + 14);
+    doc.text(`Productos Vendidos: ${totalProducts}`, 14, finalY + 21);
+    
+    // Métodos de pago desglosados
+    const paymentMethods = {};
+    salesData.forEach(sale => {
+        if (!paymentMethods[sale.paymentMethod]) {
+            paymentMethods[sale.paymentMethod] = 0;
+        }
+        paymentMethods[sale.paymentMethod] += sale.total;
+    });
+    
+    let paymentY = finalY + 28;
+    doc.text('DESGLOSE POR MÉTODO:', 14, paymentY);
+    
+    Object.keys(paymentMethods).forEach((method, index) => {
+        doc.text(`${method}: ${getCurrencySymbol()}${paymentMethods[method].toFixed(2)}`, 
+                 14, paymentY + 7 + (index * 7));
+    });
+    
+    // Número de páginas
+    const pageCount = doc.internal.getNumberOfPages();
+    for(let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text(`Página ${i} de ${pageCount}`, 
+                 doc.internal.pageSize.width - 25, 
+                 doc.internal.pageSize.height - 10);
+    }
+    
+    // Guardar el PDF
+    const dateStr = new Date().toISOString().split('T')[0];
+    doc.save(`${filename}_${dateStr}.pdf`);
+    
+    // Registrar actividad
+    addActivity('export_sales_pdf', `Exportación de reporte de ventas: ${filename}`);
+}
+
+// Función para formatear fecha y hora
+function formatDateTime(dateString) {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-MX') + ' ' + date.toLocaleTimeString('es-MX', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+    });
+}
+
+// Función para cargar datos en la sección de configuración
+function loadSettingsData() {
+    // Actualizar estadísticas básicas
+    document.getElementById('settingsTotalMembers').textContent = members.length;
+    
+    const activeMembers = members.filter(m => {
+        const status = m.status || (isActiveMember(m) ? 'active' : 'inactive');
+        return status === 'active';
+    }).length;
+    
+    document.getElementById('settingsActiveMembers').textContent = activeMembers;
+    document.getElementById('settingsInactiveMembers').textContent = members.length - activeMembers;
+    document.getElementById('settingsTotalPayments').textContent = payments.length;
+    
+    // Actualizar precios
+    const symbol = getCurrencySymbol();
+    document.getElementById('settingsDailyPrice').textContent = `${symbol}${prices.daily}`;
+    document.getElementById('settingsWeeklyPrice').textContent = `${symbol}${prices.weekly}`;
+    document.getElementById('settingsBiweeklyPrice').textContent = `${symbol}${prices.biweekly}`;
+    document.getElementById('settingsMonthlyPrice').textContent = `${symbol}${prices.monthly}`;
+    
+    // Actualizar información del POS
+    document.getElementById('settingsTotalProducts').textContent = products.length;
+    document.getElementById('settingsTotalSales').textContent = sales.length;
+    
+    const salesRevenue = sales.reduce((total, sale) => total + sale.total, 0);
+    document.getElementById('settingsSalesRevenue').textContent = `${getCurrencySymbol()}${salesRevenue.toFixed(2)}`;
+    
+    // Encontrar el producto más vendido
+    const productSales = {};
+    sales.forEach(sale => {
+        sale.items.forEach(item => {
+            if (!productSales[item.name]) {
+                productSales[item.name] = 0;
+            }
+            productSales[item.name] += item.quantity;
+        });
+    });
+    
+    let bestSellingProduct = 'N/A';
+    let maxSales = 0;
+    
+    Object.keys(productSales).forEach(productName => {
+        if (productSales[productName] > maxSales) {
+            maxSales = productSales[productName];
+            bestSellingProduct = productName;
+        }
+    });
+    
+    document.getElementById('settingsBestSellingProduct').textContent = bestSellingProduct;
+    
+    // Actualizar métodos de pago
+    const paymentMethods = {};
+    sales.forEach(sale => {
+        if (!paymentMethods[sale.paymentMethod]) {
+            paymentMethods[sale.paymentMethod] = 0;
+        }
+        paymentMethods[sale.paymentMethod]++;
+    });
+    
+    const paymentMethodsContainer = document.getElementById('settingsPaymentMethods');
+    paymentMethodsContainer.innerHTML = '';
+    
+    if (Object.keys(paymentMethods).length === 0) {
+        paymentMethodsContainer.innerHTML = '<p class="text-gray-500">No hay datos de ventas</p>';
+    } else {
+        Object.keys(paymentMethods).forEach(method => {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between';
+            div.innerHTML = `
+                <span class="text-gray-600">${method.charAt(0).toUpperCase() + method.slice(1)}:</span>
+                <span class="font-medium">${paymentMethods[method]} ventas</span>
+            `;
+            paymentMethodsContainer.appendChild(div);
+        });
+    }
+    
+    // Actualizar moneda actual
+    document.getElementById('currentCurrencyDisplay').textContent = 
+        `${currentCurrency} (${getCurrencySymbol()})`;
+    
+    // Calcular tamaño total de datos
+    calculateTotalDataSize();
+}
+
+// Calcular el tamaño total de datos almacenados
+function calculateTotalDataSize() {
+    const allData = {
+        members: JSON.stringify(members),
+        payments: JSON.stringify(payments),
+        activities: JSON.stringify(activities),
+        products: JSON.stringify(products),
+        sales: JSON.stringify(sales),
+        prices: JSON.stringify(prices)
+    };
+    
+    let totalSize = 0;
+    Object.values(allData).forEach(data => {
+        totalSize += new Blob([data]).size;
+    });
+    
+    // Convertir a KB o MB
+    let sizeText;
+    if (totalSize < 1024) {
+        sizeText = `${totalSize} bytes`;
+    } else if (totalSize < 1048576) {
+        sizeText = `${(totalSize / 1024).toFixed(2)} KB`;
+    } else {
+        sizeText = `${(totalSize / 1048576).toFixed(2)} MB`;
+    }
+    
+    document.getElementById('totalDataSize').textContent = sizeText;
+}
+
+// Abrir modal de exportación completa
+function openExportAllDataModal() {
+    document.getElementById('exportAllDataModal').classList.remove('hidden');
+    document.getElementById('exportAllDataModal').classList.add('flex');
+}
+
+// Cerrar modal de exportación completa
+function closeExportAllDataModal() {
+    document.getElementById('exportAllDataModal').classList.add('hidden');
+    document.getElementById('exportAllDataModal').classList.remove('flex');
+}
+
+// Exportar todos los datos a PDF
+function exportAllDataPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    // Título
+    doc.setFontSize(18);
+    doc.setTextColor(31, 41, 55);
+    doc.text('Reporte Completo del Sistema - Gimnasio', 14, 15);
+    
+    // Información del sistema
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Generado: ${new Date().toLocaleString('es-MX')}`, 14, 22);
+    doc.text(`Versión: N.O.V.A v2.0`, 14, 28);
+    
+    // Resumen estadístico
+    doc.setFontSize(12);
+    doc.setTextColor(31, 41, 55);
+    doc.text('RESUMEN ESTADÍSTICO', 14, 40);
+    
+    const activeMembers = members.filter(m => {
+        const status = m.status || (isActiveMember(m) ? 'active' : 'inactive');
+        return status === 'active';
+    }).length;
+    
+    const salesRevenue = sales.reduce((total, sale) => total + sale.total, 0);
+    
+    const stats = [
+        [`Total Socios:`, members.length],
+        [`Socios Activos:`, activeMembers],
+        [`Socios Inactivos:`, members.length - activeMembers],
+        [`Total Pagos:`, payments.length],
+        [`Total Productos:`, products.length],
+        [`Total Ventas:`, sales.length],
+        [`Ingresos por Ventas:`, `${getCurrencySymbol()}${salesRevenue.toFixed(2)}`]
+    ];
+    
+    let yPosition = 50;
+    stats.forEach(([label, value], index) => {
+        doc.text(`${label} ${value}`, 14, yPosition + (index * 6));
+    });
+    
+    // Precios actuales
+    yPosition += stats.length * 6 + 10;
+    doc.setFontSize(12);
+    doc.setTextColor(31, 41, 55);
+    doc.text('PRECIOS ACTUALES DE MEMBRESÍAS', 14, yPosition);
+    
+    const membershipPrices = [
+        ['Plan Diario:', `${getCurrencySymbol()}${prices.daily}`],
+        ['Plan Semanal:', `${getCurrencySymbol()}${prices.weekly}`],
+        ['Plan Quincenal:', `${getCurrencySymbol()}${prices.biweekly}`],
+        ['Plan Mensual:', `${getCurrencySymbol()}${prices.monthly}`]
+    ];
+    
+    yPosition += 8;
+    membershipPrices.forEach(([plan, price], index) => {
+        doc.text(`${plan} ${price}`, 14, yPosition + (index * 6));
+    });
+    
+    // Métodos de pago del POS
+    const paymentMethods = {};
+    sales.forEach(sale => {
+        if (!paymentMethods[sale.paymentMethod]) {
+            paymentMethods[sale.paymentMethod] = 0;
+        }
+        paymentMethods[sale.paymentMethod]++;
+    });
+    
+    yPosition += membershipPrices.length * 6 + 10;
+    doc.setFontSize(12);
+    doc.setTextColor(31, 41, 55);
+    doc.text('MÉTODOS DE PAGO (POS)', 14, yPosition);
+    
+    yPosition += 8;
+    if (Object.keys(paymentMethods).length === 0) {
+        doc.text('No hay datos de ventas', 14, yPosition);
+    } else {
+        Object.keys(paymentMethods).forEach((method, index) => {
+            doc.text(`${method.charAt(0).toUpperCase() + method.slice(1)}: ${paymentMethods[method]} ventas`, 
+                     14, yPosition + (index * 6));
+        });
+        yPosition += Object.keys(paymentMethods).length * 6;
+    }
+    
+    // Productos más vendidos
+    const productSales = {};
+    sales.forEach(sale => {
+        sale.items.forEach(item => {
+            if (!productSales[item.name]) {
+                productSales[item.name] = 0;
+            }
+            productSales[item.name] += item.quantity;
+        });
+    });
+    
+    // Ordenar productos por cantidad vendida
+    const sortedProducts = Object.entries(productSales)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5); // Top 5 productos
+    
+    yPosition += 10;
+    doc.setFontSize(12);
+    doc.setTextColor(31, 41, 55);
+    doc.text('TOP 5 PRODUCTOS MÁS VENDIDOS', 14, yPosition);
+    
+    yPosition += 8;
+    if (sortedProducts.length === 0) {
+        doc.text('No hay datos de productos vendidos', 14, yPosition);
+    } else {
+        sortedProducts.forEach(([product, quantity], index) => {
+            doc.text(`${index + 1}. ${product}: ${quantity} unidades`, 
+                     14, yPosition + (index * 6));
+        });
+    }
+    
+    // Guardar el PDF
+    const dateStr = new Date().toISOString().split('T')[0];
+    doc.save(`reporte_completo_sistema_${dateStr}.pdf`);
+    
+    // Cerrar modal
+    closeExportAllDataModal();
+    
+    // Registrar actividad
+    addActivity('export_all_data', 'Exportación completa de todos los datos del sistema');
+}
+
+// Abrir modal de reinicio del sistema
+function openResetSystemModal() {
+    document.getElementById('resetSystemModal').classList.remove('hidden');
+    document.getElementById('resetSystemModal').classList.add('flex');
+}
+
+// Cerrar modal de reinicio del sistema
+function closeResetSystemModal() {
+    document.getElementById('resetSystemModal').classList.add('hidden');
+    document.getElementById('resetSystemModal').classList.remove('flex');
+    document.getElementById('confirmResetCheckbox').checked = false;
+    document.getElementById('confirmResetBtn').disabled = true;
+}
+
+// Reiniciar el sistema completamente
+function resetSystem() {
+    // Verificar confirmación
+    if (!document.getElementById('confirmResetCheckbox').checked) {
+        return;
+    }
+    
+    // Reiniciar todas las variables globales
+    members = [];
+    payments = [];
+    activities = [];
+    products = [];
+    sales = [];
+    prices = {
+        "daily": 50, 
+        "weekly": 300, 
+        "biweekly": 550, 
+        "monthly": 1000
+    };
+    
+    // Limpiar localStorage
+    localStorage.removeItem('gymMembers');
+    localStorage.removeItem('gymPayments');
+    localStorage.removeItem('gymActivities');
+    localStorage.removeItem('gymProducts');
+    localStorage.removeItem('gymSales');
+    localStorage.removeItem('gymPrices');
+    
+    // Reiniciar carrito del POS
+    cart = [];
+    
+    // Registrar actividad final
+    addActivity('system_reset', 'Sistema reiniciado - Todos los datos fueron eliminados');
+    
+    // Cerrar modal
+    closeResetSystemModal();
+    
+    // Recargar todas las secciones
+    loadMembers();
+    loadPayments();
+    loadActivities();
+    
+    // Si estamos en la sección de configuración, actualizar los datos
+    if (!document.getElementById('settings').classList.contains('hidden')) {
+        loadSettingsData();
+    }
+    
+    // Mostrar mensaje de confirmación
+    alert('El sistema ha sido reiniciado correctamente. Todos los datos han sido eliminados.');
+}
+    </script>
+</body>
+</html>
